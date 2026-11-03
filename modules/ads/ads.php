@@ -95,11 +95,27 @@ class Ads extends Module
 
 		$ad = $ads[array_rand($ads)];
 
-		$this->db->where('id', (int)$ad['id'])->update('nf_ads', ['impressions' => (int)$ad['impressions'] + 1]);
+		// Compté par la base, pas relu puis réécrit : deux affichages simultanés comptent deux (audit du 2026-11-02).
+		$this->db->execute('UPDATE nf_ads SET impressions = impressions + 1 WHERE id = '.(int) $ad['id']);
 
 		if ($ad['format'] === 'html')
 		{
+			// Sur la démonstration, tout visiteur est administrateur : le code d'une publicité, qu'il peut écrire, ne
+			// se rend jamais brut — son texte seul, échappé. Ailleurs, il est rendu tel qu'enregistré : codé par le
+			// formulaire, il s'affiche aujourd'hui cassé, donc sans danger ; le « réparer » (le décoder) ouvrirait un
+			// XSS sur la démo, d'où ce verrou posé d'avance (audit du 2026-11-02).
+			if (nf_demo())
+			{
+				return '<div class="nf-ad nf-ad-html">'.nf_texte(trim(strip_tags(nf_texte_brut((string) $ad['html'])))).'</div>';
+			}
+
 			return '<div class="nf-ad nf-ad-html">'.$ad['html'].'</div>';
+		}
+
+		// L'image d'une bannière : une adresse au schéma douteux n'est pas rendue (audit du 2026-11-02).
+		if (!nf_url_sure(nf_texte_brut((string) $ad['image_url'])))
+		{
+			return '';
 		}
 
 		return '<a class="nf-ad nf-ad-image" href="'.url('ads/click/'.(int)$ad['id']).'" target="_blank" rel="noopener sponsored" title="'.nf_texte($ad['title']).'">'

@@ -74,4 +74,5 @@ return [
 	'5b864585' => 'Un choix par ligne. Une réponse garde ses votes tant qu\'elle reste dans la liste, même corrigée, déplacée ou traduite ; seule une réponse RETIRÉE perd les siens.',
 	'960775de' => 'Sondage modifié. %d réponse retirée, et ses votes avec.|Sondage modifié. %d réponses retirées, et leurs votes avec.',
 	'31e39bcc' => 'Sondage modifié. Les votes sont conservés.',
+	'2d888ebf' => 'Connecte-toi pour voter.',
 ];

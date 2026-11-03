@@ -74,4 +74,6 @@ return [
 	'bde466c1' => 'Alle',
 	'8f685755' => 'Ticket aktualisiert, sein Status jedoch nicht: „Duplikat“ erfordert die Nummer eines anderen vorhandenen Tickets.',
 	'a20182a6' => 'Ticket #',
+	'0e3d86d6' => 'Zu viele Tickets in letzter Zeit. Versuche es in %d Minute(n) erneut.',
+	'06272c15' => 'Zu viele kürzliche Kommentare. Versuche es in %d Minute(n) erneut.',
 ];

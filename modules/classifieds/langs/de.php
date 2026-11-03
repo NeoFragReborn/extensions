@@ -84,4 +84,10 @@ return [
 	'18755269' => 'Freigabe oder Ablehnung meiner Anzeigen',
 	'fdd78d66' => 'Ein Mitglied, das sich für eine meiner Anzeigen interessiert',
 	'40698b8f' => 'Für %s geschrieben. Wechsle die Sprache der Verwaltung, um diese Kategorie zu übersetzen; die anderen Sprachen behalten ihren Text.',
+	'99680edb' => 'Deine Nachricht geht in das Nachrichtensystem der Website: Dort geht das Gespräch mit dem Verkäufer weiter.',
+	'4fd041b0' => 'Der Verkäufer erhält deine Nachricht per E-Mail, mit deiner Adresse, um dir zu antworten.',
+	'10f03736' => 'Zu viele Nachrichten in letzter Zeit. Versuche es in %d Minute(n) erneut.',
+	'fea60120' => 'Anzeige: %s',
+	'1081fd0a' => 'Deine Anzeige „%s“',
+	'4531af76' => '%s schreibt dir wegen deiner Anzeige „%s“:',
 ];

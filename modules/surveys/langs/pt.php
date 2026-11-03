@@ -76,4 +76,5 @@ return [
 	'5b864585' => 'Uma escolha por linha. Uma resposta mantém os seus votos enquanto ficar na lista, mesmo corrigida, movida ou traduzida; só uma resposta RETIRADA os perde.',
 	'960775de' => 'Sondagem alterada. %d resposta retirada, com os seus votos.|Sondagem alterada. %d respostas retiradas, com os seus votos.',
 	'31e39bcc' => 'Sondagem alterada. Os votos são mantidos.',
+	'2d888ebf' => 'Inicia sessão para votar.',
 ];

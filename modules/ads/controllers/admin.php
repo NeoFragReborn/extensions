@@ -101,14 +101,19 @@ class Admin extends Controller_Module
 			->add_submit($this->lang('Enregistrer'))
 			->save();
 
-		if ($form->is_valid($post))
+		// Sur la démonstration, le format HTML se refuse : tout visiteur y est administrateur, et son code partirait
+		// chez tous les autres. Une publicité HTML déjà là (celle de l'instantané) garde son code, que le visiteur
+		// ne peut pas réécrire (audit du 2026-11-02).
+		$html_refuse = FALSE;
+
+		if ($form->is_valid($post) && !($html_refuse = nf_demo() && ($post['format'] ?? '') === 'html' && ($ad['format'] ?? '') !== 'html'))
 		{
 			$data = [
 				'placement' => preg_replace('/[^a-z0-9_-]/i', '', $post['placement']) ?: 'sidebar',
 				'format'    => in_array($post['format'], ['image', 'html'], TRUE) ? $post['format'] : 'image',
 				'image_url' => $post['image_url'],
 				'url'       => $post['url'],
-				'html'      => $post['html'],
+				'html'      => nf_demo() ? (string) ($ad['html'] ?? '') : $post['html'],
 				'starts_at' => $post['starts_at'] ?: NULL,
 				'ends_at'   => $post['ends_at'] ?: NULL,
 				'position'  => (int)$post['position'],
@@ -129,6 +134,10 @@ class Admin extends Controller_Module
 
 			notify($this->lang($id ? 'Annonce modifiée' : 'Annonce créée'));
 			redirect('admin/ads');
+		}
+		else if ($html_refuse)
+		{
+			$form->error($this->lang('Le format HTML est désactivé sur le site de démonstration : choisis le format Image.'), 'format');
 		}
 
 		return $this->admin_card('fas fa-rectangle-ad', $id ? $this->lang('Modifier l\'annonce') : $this->lang('Nouvelle annonce'), $form->display());

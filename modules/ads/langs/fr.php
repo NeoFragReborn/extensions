@@ -34,4 +34,5 @@ return [
 	'8fd9c7ef' => 'Enregistrer',
 	'e060760c' => 'Annonce supprimée',
 	'4c55b8fc' => 'Écrit pour %s. Change la langue de l\'administration pour traduire cette annonce ; les autres langues gardent leur texte.',
+	'78bd379b' => 'Le format HTML est désactivé sur le site de démonstration : choisis le format Image.',
 ];

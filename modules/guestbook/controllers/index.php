@@ -58,13 +58,18 @@ class Index extends Controller_Module
 			{
 				$rate_limit->hit('guestbook:ip:'.\NF\NeoFrag\Libraries\Rate_Limit::bloc_ip($ip), 3, 600, 1800);
 
+				// L'adresse IP n'est plus gardée : rien ne la lisait (ni l'administration, ni la modération), et elle
+				// restait en clair, sans durée de conservation. La limite de débit a la sienne (nf_rate_limit, purgée
+				// chaque jour). Les adresses gardées avant s'effacent à la première signature (audit du 2026-11-02).
 				NeoFrag()->db->insert('nf_guestbook', [
 					'user_id'    => $user ? $user->id : NULL,
 					'name'       => trim($post['name']),
 					'message'    => trim($post['message']),
-					'ip_address' => $ip,
+					'ip_address' => NULL,
 					'status'     => 'pending'
 				]);
+
+				NeoFrag()->db->execute('UPDATE nf_guestbook SET ip_address = NULL WHERE ip_address IS NOT NULL');
 
 				notify($this->lang('Merci ! Ton message est en attente de modération.'));
 				redirect('guestbook');

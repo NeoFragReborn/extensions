@@ -48,6 +48,10 @@ class Checker extends Module_Checker
 
 	public function _vote($survey_id, $title)
 	{
+		// Seul un membre connecté vote (2026-11-02) : un visiteur votait une fois par adresse IP, et revotait en se
+		// connectant.
+		$this->error->unconnected();
+
 		$survey = NeoFrag()->db	->select('s.id', 'sl.title', 's.multiple_choice', 's.closed_at', 's.published')
 								->from('nf_surveys s')
 								->join_lang('nf_surveys_lang sl', 'survey_id', 's.id', NULL, 'LEFT')

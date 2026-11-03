@@ -31,4 +31,5 @@ return [
 	'e1748a2d' => 'HTML code',
 	'8fd9c7ef' => 'Save',
 	'4c55b8fc' => 'Written for %s. Switch the admin language to translate this ad; the other languages keep their text.',
+	'78bd379b' => 'The HTML format is disabled on the demo site: choose the Image format.',
 ];

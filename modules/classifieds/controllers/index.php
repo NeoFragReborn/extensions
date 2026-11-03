@@ -39,9 +39,9 @@ class Index extends Controller_Module
 
 		$body  = '<div class="nf-classified-detail">';
 
-		if (!empty($ad['image']))
+		if (($image = self::image_sure((string) ($ad['image'] ?? ''))) !== '')
 		{
-			$body .= '<div class="mb-3 text-center"><img src="'.nf_texte($ad['image']).'" alt="'.nf_texte($ad['title']).'" class="img-fluid rounded" style="max-height:360px;"></div>';
+			$body .= '<div class="mb-3 text-center"><img src="'.nf_texte($image).'" alt="'.nf_texte($ad['title']).'" class="img-fluid rounded" style="max-height:360px;"></div>';
 		}
 
 		$body .= '<div class="d-flex flex-wrap align-items-center mb-2" style="gap:8px;">';
@@ -88,9 +88,13 @@ class Index extends Controller_Module
 		{
 			if ($this->user())
 			{
+				// Le jeton de session part avec le message, et le visiteur sait par où il passe : la messagerie du
+				// site, ou un courriel qui donne son adresse au vendeur pour qu'il réponde (audit du 2026-11-02).
 				$body .= '<form method="post" action="'.url('classifieds/'.$ad['id'].'/'.$slug.'/contact').'">';
+				$body .= '<input type="hidden" name="_" value="'.$this->csrf_token().'">';
 				$body .= '<div class="nf-field"><label><i class="fas fa-envelope"></i> '.$this->lang('Contacter le vendeur').'</label>';
-				$body .= '<textarea name="message" class="form-control" rows="3" required placeholder="'.nf_texte($this->lang('Votre message au vendeur…')).'"></textarea></div>';
+				$body .= '<textarea name="message" class="form-control" rows="3" maxlength="2000" required placeholder="'.nf_texte($this->lang('Votre message au vendeur…')).'"></textarea>';
+				$body .= '<small class="form-text text-muted">'.($this->_messagerie() ? $this->lang('Ton message part dans la messagerie du site : la conversation avec le vendeur s’y poursuit.') : $this->lang('Le vendeur recevra ton message par e-mail, avec ton adresse pour te répondre.')).'</small></div>';
 				$body .= '<button type="submit" class="btn btn-primary"><i class="fas fa-paper-plane"></i> '.$this->lang('Envoyer').'</button>';
 				$body .= '</form>';
 			}
@@ -142,8 +146,10 @@ class Index extends Controller_Module
 
 		if ($this->form()->is_valid($post) && !($refus = $this->moderation->lien_refuse((int) $this->user->id, $post['title'], $post['description'], $post['contact'] ?? NULL)))
 		{
+			// Une adresse http(s) bien formée, ou rien (audit du 2026-11-02 : la seule vérification du schéma laissait
+			// passer apostrophes et parenthèses, qui sortaient du `url('…')` de la grille).
 			$image = trim((string)($post['image'] ?? ''));
-			if ($image !== '' && !preg_match('#^https?://#i', $image))
+			if ($image !== '' && self::image_sure($image) === '')
 			{
 				$image = '';
 			}
@@ -172,8 +178,15 @@ class Index extends Controller_Module
 				redirect('classifieds/'.$id.'/'.url_title($post['title']));
 			}
 
+			// Sous modération, une annonce modifiée y repasse : validée anodine, elle se réécrivait en arnaque et restait
+			// publiée (audit du 2026-11-02).
+			if (!empty($this->config->classifieds_moderation) && ($ad['status'] ?? '') === 'published')
+			{
+				$data['status'] = 'pending';
+			}
+
 			NeoFrag()->db->where('id', $ad['id'])->update('nf_classifieds', $data);
-			notify($this->lang('Annonce modifiée.'));
+			notify(($data['status'] ?? '') === 'pending' ? $this->lang('Annonce envoyée, en attente de validation.') : $this->lang('Annonce modifiée.'));
 			redirect('classifieds/'.$ad['id'].'/'.url_title($post['title']));
 		}
 		else if ($refus)
@@ -194,30 +207,182 @@ class Index extends Controller_Module
 		redirect('classifieds/'.$ad['id'].'/'.url_title($ad['title']));
 	}
 
+	/**
+	 * « Contacter le vendeur ». Le message était jeté : seule une notification « X s'intéresse à ton annonce » partait,
+	 * sans le texte, et rien ne bornait le nombre d'envois (audit du 2026-11-02). Il part désormais pour de bon : dans
+	 * la messagerie du site (une conversation directe par annonce, reprise si elle existe), ou, sans elle, par
+	 * courriel au vendeur, l'acheteur en adresse de réponse. Jeton de session, sanctions, liens et débit (cinq
+	 * messages par heure et par membre) passent avant.
+	 */
 	public function _contact($ad)
 	{
-		$message = trim((string)($_POST['message'] ?? ''));
-		$slug    = url_title($ad['title']);
+		$slug   = url_title($ad['title']);
+		$retour = 'classifieds/'.$ad['id'].'/'.$slug;
+		$moi    = (int) $this->user->id;
+
+		$this->exiger_post();
+		$this->check_csrf($retour);
+
+		$message = mb_substr(trim((string)($_POST['message'] ?? '')), 0, 2000);
 
 		if ($message === '')
 		{
 			notify($this->lang('Message vide.'), 'danger');
-			redirect('classifieds/'.$ad['id'].'/'.$slug);
+			redirect($retour);
 		}
 
-		if ($notifications = $this->module('notifications'))
+		if ((int) $ad['user_id'] === $moi)
 		{
-			$notifications->push(
-				(int)$ad['user_id'],
-				'classifieds-contact',
-				$this->lang('%s s’intéresse à ton annonce « %s »', $this->user->username, $ad['title']),
-				'classifieds/'.$ad['id'].'/'.$slug,
-				(int)$this->user->id
-			);
+			redirect($retour);
+		}
+
+		$messagerie = $this->_messagerie();
+
+		if ($bloque = $this->moderation->is_blocked_for($moi, 'classifieds.write')
+			?: ($messagerie ? $this->moderation->is_blocked_for($moi, 'talks.write') : NULL)
+			?: $this->moderation->lien_refuse($moi, $message))
+		{
+			notify($bloque['message'], 'danger');
+			redirect($retour);
+		}
+
+		$limite = new \NF\NeoFrag\Libraries\Rate_Limit($this);
+		$cle    = 'classifieds_contact:user:'.$moi;
+		$verif  = $limite->check($cle);
+
+		if (!$verif['allowed'])
+		{
+			notify($this->lang('Trop de messages récents. Réessaye dans %d minute(s).', (int) ceil($verif['retry_after'] / 60)), 'danger');
+			redirect($retour);
+		}
+
+		$limite->hit($cle, 5, 3600, 3600);
+
+		// Un membre sous shadow ban croit son message parti ; rien ne quitte le site.
+		if (!$this->moderation->est_masque($moi))
+		{
+			$adresse = $messagerie ? $this->_par_la_messagerie($messagerie, $ad, $message) : $this->_par_courriel($ad, $message);
+
+			if ($notifications = $this->module('notifications'))
+			{
+				$notifications->push(
+					(int)$ad['user_id'],
+					'classifieds-contact',
+					$this->lang('%s s’intéresse à ton annonce « %s »', $this->user->username, $ad['title']),
+					$adresse ?: $retour,
+					$moi
+				);
+			}
 		}
 
 		notify($this->lang('Message envoyé au vendeur.'));
-		redirect('classifieds/'.$ad['id'].'/'.$slug);
+		redirect($retour);
+	}
+
+	/** La messagerie du site (module talks), si elle est là et allumée. */
+	private function _messagerie(): ?\NF\NeoFrag\Addons\Module
+	{
+		$talks = $this->module('talks');
+
+		return $talks instanceof \NF\NeoFrag\Addons\Module && $talks->is_enabled() ? $talks : NULL;
+	}
+
+	/**
+	 * Le message dans une conversation directe acheteur ↔ vendeur, nommée d'après l'annonce : reprise si les deux y
+	 * sont encore, ouverte sinon (même usage que la réponse à une candidature, modules/recruits). Les avis et
+	 * courriels de la messagerie suivent ses propres préférences. Rend l'adresse de la conversation.
+	 */
+	private function _par_la_messagerie(\NF\NeoFrag\Addons\Module $talks, array $ad, string $message): string
+	{
+		$moi     = (int) $this->user->id;
+		$vendeur = (int) $ad['user_id'];
+		$nom     = mb_substr((string) $this->lang('Annonce : %s', $ad['title']), 0, 150);
+
+		try
+		{
+			$talk_id = (int) $this->db	->select('t.talk_id')
+										->from('nf_talks t')
+										->join('nf_talks_participants a', 'a.talk_id = t.talk_id AND a.deleted_at IS NULL AND a.user_id = '.$moi)
+										->join('nf_talks_participants b', 'b.talk_id = t.talk_id AND b.deleted_at IS NULL AND b.user_id = '.$vendeur)
+										->where('t.type', 'direct')
+										->where('t.name', $nom)
+										->where('t.deleted_at IS NULL')
+										->row();
+
+			if (!$talk_id)
+			{
+				$talk_id = (int) $talks->model()->create_conversation($moi, 'direct', $nom, '', [$vendeur]);
+			}
+
+			if ($talk_id && $talks->model()->send_message($talk_id, $moi, $message))
+			{
+				return 'talks/'.$talk_id.'/'.url_title($nom);
+			}
+		}
+		catch (\Throwable $e)
+		{
+			trigger_error('classifieds : message au vendeur non transmis par la messagerie ('.$e->getMessage().')', E_USER_WARNING);
+		}
+
+		return '';
+	}
+
+	/**
+	 * Sans messagerie : un courriel au vendeur, dans sa langue, s'il en veut pour ce type d'avis. L'expéditeur reste
+	 * l'adresse du site ; l'acheteur est en adresse de réponse (même règle que modules/contact), et le formulaire
+	 * l'a prévenu. Le texte est échappé : il part tel qu'écrit, sans balise.
+	 */
+	private function _par_courriel(array $ad, string $message): string
+	{
+		$vendeur = (int) $ad['user_id'];
+		$compte  = $this->db->select('email', 'username')->from('nf_user')->where('id', $vendeur)->where('deleted', '0')->row(FALSE);
+
+		if (empty($compte['email']) || (($notifications = $this->module('notifications')) && !$notifications->veut($vendeur, 'classifieds-contact', 'email')))
+		{
+			return '';
+		}
+
+		$acheteur = (string) $this->user->username;
+		$titre    = nf_texte_brut($ad['title']);
+		$lien     = absolute_url('classifieds/'.$ad['id'].'/'.url_title($ad['title']));
+
+		try
+		{
+			nf_dans_la_langue_du_membre($vendeur, fn () => $this->email
+				->reply_to((string) $this->user->email, $acheteur)
+				->to((string) $compte['email'])
+				->subject((string) $this->lang('Ton annonce « %s »', $titre))
+				->message('default', [
+					'content' => '<p>'.nf_texte($this->lang('%s t’écrit au sujet de ton annonce « %s » :', $acheteur, $titre)).'</p>'
+						.'<p>'.nl2br(nf_texte($message)).'</p>'
+						.'<p><a href="'.nf_texte($lien).'">'.nf_texte($lien).'</a></p>'
+				])
+				->send());
+		}
+		catch (\Throwable $e)
+		{
+			trigger_error('classifieds : courriel au vendeur non envoyé ('.$e->getMessage().')', E_USER_WARNING);
+		}
+
+		return '';
+	}
+
+	/**
+	 * L'adresse d'une image d'annonce, ou '' si elle n'est pas sûre : http(s), bien formée, sans apostrophe,
+	 * guillemet, parenthèse, antislash, chevron ni espace — rien qui puisse sortir d'un attribut ou d'un `url()`
+	 * CSS. La valeur est lue décodée : un formulaire la range codée (audit du 2026-11-02).
+	 */
+	public static function image_sure(string $adresse): string
+	{
+		$adresse = trim(nf_texte_brut($adresse));
+
+		if ($adresse === '' || !preg_match('#^https?://#i', $adresse) || preg_match('#[\s\'"()<>\x5c]#', $adresse)
+			|| filter_var($adresse, FILTER_VALIDATE_URL) === FALSE)
+		{
+			return '';
+		}
+
+		return $adresse;
 	}
 
 	protected function _toolbar($active)
@@ -255,9 +420,11 @@ class Index extends Controller_Module
 		{
 			$slug = url_title($a['title']);
 			$out .= '<div class="nf-content-card">';
-			if (!empty($a['image']))
+			// L'image en `<img src>` : posée dans un `style` (url('…')), une apostrophe de l'adresse y injectait du
+			// CSS — le codage HTML est défait avant que le navigateur lise le style (audit du 2026-11-02).
+			if (($image = self::image_sure((string) ($a['image'] ?? ''))) !== '')
 			{
-				$out .= '<a href="'.url('classifieds/'.$a['id'].'/'.$slug).'"><div style="height:140px;background:#0001 center/cover no-repeat url(\''.nf_texte($a['image']).'\');border-radius:6px;margin-bottom:8px;"></div></a>';
+				$out .= '<a href="'.url('classifieds/'.$a['id'].'/'.$slug).'"><img src="'.nf_texte($image).'" alt="" loading="lazy" style="display:block;width:100%;height:140px;object-fit:cover;background:#0001;border-radius:6px;margin-bottom:8px;"></a>';
 			}
 			$out .= '<div class="nf-content-card-head">';
 			$out .= '<div class="nf-content-card-title"><a href="'.url('classifieds/'.$a['id'].'/'.$slug).'">'.nf_texte($a['title']).'</a></div>';

@@ -71,7 +71,8 @@ class Index extends Controller_Module
 
 		$refus = NULL;
 
-		if ($this->form()->is_valid($post) && !($refus = $this->moderation->lien_refuse((int) $this->user->id, $post['title'], $post['description'])))
+		if ($this->form()->is_valid($post) && !($refus = $this->moderation->lien_refuse((int) $this->user->id, $post['title'], $post['description']))
+			&& !($refus = $this->_debit('ticket')))
 		{
 			$ticket_id = $this->_modele()->creer_ticket((string) $post['title'], (string) $post['description'], (string) $post['type'], (string) $post['priority'], (int) $this->user->id);
 
@@ -155,7 +156,9 @@ class Index extends Controller_Module
 		// Form pour commenter (loggés seulement)
 		if ($this->user())
 		{
+			// Le jeton de session part avec le commentaire (audit du 2026-11-02).
 			$body .= '<form method="post" action="'.url('bugtracker/'.$ticket['id'].'/'.url_title($ticket['title']).'/comment').'" class="mt-3">';
+			$body .= '<input type="hidden" name="_" value="'.$this->csrf_token().'">';
 			$body .= '<div class="nf-field"><label>'.$this->lang('Ajouter un commentaire').'</label>';
 			$body .= '<textarea name="content" class="form-control" rows="3" required></textarea></div>';
 			$body .= '<button type="submit" class="btn btn-primary"><i class="fas fa-comment"></i> '.$this->lang('Commenter').'</button>';
@@ -171,8 +174,15 @@ class Index extends Controller_Module
 
 	public function _comment($ticket)
 	{
-		$content = trim($_POST['content'] ?? '');
-		$bloque  = $this->moderation->is_blocked_for((int) $this->user->id, 'bugtracker.write') ?: $this->moderation->lien_refuse((int) $this->user->id, $content);
+		$retour = 'bugtracker/'.$ticket['id'].'/'.url_title($ticket['title']);
+
+		// Un commentaire ne s'écrit qu'en POST, avec le jeton de session : il n'en avait pas (audit du 2026-11-02).
+		$this->exiger_post();
+		$this->check_csrf($retour);
+
+		$content = trim((string) ($_POST['content'] ?? ''));
+		$bloque  = $this->moderation->is_blocked_for((int) $this->user->id, 'bugtracker.write') ?: $this->moderation->lien_refuse((int) $this->user->id, $content)
+			?: ($content !== '' ? $this->_debit('comment') : NULL);
 
 		if ($bloque)
 		{
@@ -183,7 +193,36 @@ class Index extends Controller_Module
 			$this->_modele()->commenter((int) $ticket['id'], (int) $this->user->id, $content);
 			notify($this->lang('Commentaire ajouté.'));
 		}
-		redirect('bugtracker/'.$ticket['id'].'/'.url_title($ticket['title']));
+		redirect($retour);
+	}
+
+	/**
+	 * La limite de débit d'un membre : cinq tickets par heure, dix commentaires par dix minutes, puis une attente
+	 * égale à la fenêtre. Ni les uns ni les autres n'en avaient (audit du 2026-11-02). Rend le refus, au format des
+	 * sanctions (`['message' => …]`), ou NULL — et compte l'envoi quand il passe.
+	 *
+	 * @return array{message: string}|null
+	 */
+	private function _debit(string $quoi): ?array
+	{
+		[$max, $fenetre] = $quoi === 'ticket' ? [5, 3600] : [10, 600];
+
+		$limite = new \NF\NeoFrag\Libraries\Rate_Limit($this);
+		$cle    = 'bugtracker_'.$quoi.':user:'.(int) $this->user->id;
+		$verif  = $limite->check($cle);
+
+		if (!$verif['allowed'])
+		{
+			$minutes = (int) ceil($verif['retry_after'] / 60);
+
+			return ['message' => (string) ($quoi === 'ticket'
+				? $this->lang('Trop de tickets récents. Réessaye dans %d minute(s).', $minutes)
+				: $this->lang('Trop de commentaires récents. Réessaye dans %d minute(s).', $minutes))];
+		}
+
+		$limite->hit($cle, $max, $fenetre, $fenetre);
+
+		return NULL;
 	}
 
 	/** Le modèle du module, typé : pour l'analyse statique, `$this->model()` rend un modèle générique. */

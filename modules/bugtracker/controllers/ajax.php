@@ -55,6 +55,13 @@ class Ajax extends Controller_Module
 					->from('nf_bug_tickets t')
 					->where('t.status', ['open', 'in_progress']);
 
+		// Ni les tickets d'un membre sous shadow ban, comme la liste (checker::index) : « Déjà signalé ? » les
+		// citait à tous (audit du 2026-11-02).
+		if ($sans_masques = NeoFrag()->moderation->condition_sans_masques('t.user_id'))
+		{
+			$this->db->where($sans_masques);
+		}
+
 		call_user_func_array([$this->db, 'where'], $conditions);
 
 		$tickets = [];

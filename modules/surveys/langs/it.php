@@ -76,4 +76,5 @@ return [
 	'5b864585' => 'Una scelta per riga. Una risposta mantiene i suoi voti finché resta nell\'elenco, anche corretta, spostata o tradotta; solo una risposta RIMOSSA li perde.',
 	'960775de' => 'Sondaggio modificato. %d risposta rimossa, con i suoi voti.|Sondaggio modificato. %d risposte rimosse, con i loro voti.',
 	'31e39bcc' => 'Sondaggio modificato. I voti sono conservati.',
+	'2d888ebf' => 'Accedi per votare.',
 ];

@@ -58,17 +58,6 @@ class Surveys extends Module
 	}
 
 	/**
-	 * Hash de l'IP (pour anti-double-vote sans stocker l'IP en clair, RGPD-friendly).
-	 */
-	public static function ip_hash()
-	{
-		// Une adresse IPv6 compte pour son réseau /64, comme une adresse IPv4 derrière une box : sinon chaque adresse
-		// tirée dans ce réseau votait une fois de plus (audit du 2026-10-09).
-		$ip = \NF\NeoFrag\Libraries\Rate_Limit::bloc_ip();
-		return hash('sha256', 'survey-salt:'.$ip);
-	}
-
-	/**
 	 * Les résultats d'un sondage sont-ils visibles ? UNE règle pour sa page et pour le widget.
 	 *
 	 * Elle suit les libellés du réglage « Afficher les résultats » de l'administration. Avant elle,
@@ -104,7 +93,7 @@ class Surveys extends Module
 		}
 	}
 
-	/** Le visiteur a-t-il voté ? Par son compte s'il est connecté, sinon par l'empreinte de son adresse IP. */
+	/** Le visiteur a-t-il voté ? Par son compte : seul un membre connecté vote (2026-11-02). */
 	public static function a_vote(int $survey_id): bool
 	{
 		[$colonne, $valeur] = self::votant();
@@ -133,7 +122,7 @@ class Surveys extends Module
 	}
 
 	/**
-	 * Qui vote : [colonne, valeur] — le compte du membre connecté, sinon l'empreinte de l'IP. Calculé
+	 * Qui vote : [colonne, valeur] — le compte du membre connecté ; un visiteur (0) n'a jamais voté. Calculé
 	 * AVANT toute requête : le constructeur de requêtes est partagé.
 	 *
 	 * @return array{0: string, 1: int|string}
@@ -142,6 +131,6 @@ class Surveys extends Module
 	{
 		$user = NeoFrag()->user();
 
-		return $user ? ['user_id', (int) $user->id] : ['ip_hash', self::ip_hash()];
+		return ['user_id', $user ? (int) $user->id : 0];
 	}
 }

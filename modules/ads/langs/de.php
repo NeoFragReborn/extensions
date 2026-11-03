@@ -31,4 +31,5 @@ return [
 	'e1748a2d' => 'HTML-Code',
 	'8fd9c7ef' => 'Speichern',
 	'4c55b8fc' => 'Für %s geschrieben. Wechsle die Sprache der Verwaltung, um diese Anzeige zu übersetzen; die anderen Sprachen behalten ihren Text.',
+	'78bd379b' => 'Das HTML-Format ist auf der Demo-Website deaktiviert: Wähle das Format Bild.',
 ];

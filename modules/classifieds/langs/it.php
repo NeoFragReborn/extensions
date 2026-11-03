@@ -84,4 +84,10 @@ return [
 	'18755269' => 'L’approvazione o il rifiuto dei miei annunci',
 	'fdd78d66' => 'Un membro interessato a uno dei miei annunci',
 	'40698b8f' => 'Scritto per %s. Cambia la lingua dell\'amministrazione per tradurre questa categoria; le altre lingue mantengono il loro testo.',
+	'99680edb' => 'Il tuo messaggio va nella messaggistica del sito: la conversazione con il venditore prosegue lì.',
+	'4fd041b0' => 'Il venditore riceverà il tuo messaggio via e-mail, con il tuo indirizzo per risponderti.',
+	'10f03736' => 'Troppi messaggi recenti. Riprova tra %d minuto/i.',
+	'fea60120' => 'Annuncio: %s',
+	'1081fd0a' => 'Il tuo annuncio «%s»',
+	'4531af76' => '%s ti scrive a proposito del tuo annuncio «%s»:',
 ];

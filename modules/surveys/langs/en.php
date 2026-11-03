@@ -75,4 +75,5 @@ return [
 	'5b864585' => 'One choice per line. An answer keeps its votes as long as it stays in the list, even corrected, moved or translated; only a REMOVED answer loses them.',
 	'960775de' => 'Poll updated. %d answer removed, along with its votes.|Poll updated. %d answers removed, along with their votes.',
 	'31e39bcc' => 'Poll updated. The votes are kept.',
+	'2d888ebf' => 'Log in to vote.',
 ];

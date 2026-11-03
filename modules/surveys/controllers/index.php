@@ -81,7 +81,7 @@ class Index extends Controller_Module
 					.'<div class="progress" style="height:8px"><div class="progress-bar" role="progressbar" style="width:'.$pct.'%"></div></div>'
 					.'</div>';
 			}
-			if (!$closed && !$user_voted)
+			if (!$closed && !$user_voted && $this->user())
 			{
 				$body .= '<a class="btn btn-primary mt-3" href="'.url('surveys/vote/'.$survey['id'].'/'.url_title($survey['title'])).'">'.$this->lang('Voter').'</a>';
 			}
@@ -97,6 +97,19 @@ class Index extends Controller_Module
 					? $this->lang('Les résultats seront visibles à la fermeture du sondage.')
 					: $this->lang('Les résultats de ce sondage ne sont pas publics.'))
 				.'</div>';
+		}
+		else if (!$this->user())
+		{
+			// Seul un membre connecté vote : le visiteur lit les choix, et la porte pour se connecter.
+			$body .= '<ul class="mb-3">';
+
+			foreach ($options as $o)
+			{
+				$body .= '<li>'.nf_texte($o['label']).'</li>';
+			}
+
+			$body .= '</ul><div class="alert alert-info d-flex align-items-center justify-content-between gap-2 mb-0">'.$this->lang('Connecte-toi pour voter.')
+				.' <a class="btn btn-primary btn-sm" href="'.url('user/login').'">'.icon('fas fa-sign-in-alt').' '.$this->lang('Se connecter').'</a></div>';
 		}
 		else
 		{
@@ -123,12 +136,13 @@ class Index extends Controller_Module
 	public function _vote($survey)
 	{
 		$user = $this->user();
-		$ip_hash = Surveys::ip_hash();
+
+		// Un vote à la fois par membre et par sondage : deux envois simultanés lisaient tous deux « pas encore voté » et
+		// votaient deux fois (audit du 2026-11-02). Le verrou tombe avec la connexion, à la fin de la requête.
+		NeoFrag()->db->execute('SELECT GET_LOCK("nf_sondage_'.(int) $survey['id'].'_'.(int) $user->id.'", 5)');
 
 		// Anti double vote
-		$has_voted = $user
-			? !NeoFrag()->db->from('nf_surveys_votes')->where('survey_id', $survey['id'])->where('user_id', $user->id)->empty()
-			: !NeoFrag()->db->from('nf_surveys_votes')->where('survey_id', $survey['id'])->where('ip_hash', $ip_hash)->empty();
+		$has_voted = !NeoFrag()->db->from('nf_surveys_votes')->where('survey_id', $survey['id'])->where('user_id', $user->id)->empty();
 
 		if ($has_voted)
 		{
@@ -188,8 +202,7 @@ class Index extends Controller_Module
 			NeoFrag()->db->insert('nf_surveys_votes', [
 				'survey_id' => $survey['id'],
 				'option_id' => $opt_id,
-				'user_id'   => $user ? $user->id : NULL,
-				'ip_hash'   => $ip_hash
+				'user_id'   => $user->id
 			]);
 		}
 

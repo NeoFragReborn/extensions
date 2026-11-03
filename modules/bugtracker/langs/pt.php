@@ -74,4 +74,6 @@ return [
 	'bde466c1' => 'Todos',
 	'8f685755' => 'Ticket atualizado, mas não o seu estado: «Duplicado» precisa do número de outro ticket existente.',
 	'a20182a6' => 'Ticket n.º ',
+	'0e3d86d6' => 'Demasiados tickets recentes. Tenta novamente em %d minuto(s).',
+	'06272c15' => 'Demasiados comentários recentes. Tenta novamente em %d minuto(s).',
 ];

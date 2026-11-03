@@ -84,4 +84,10 @@ return [
 	'18755269' => 'La aprobación o el rechazo de mis anuncios',
 	'fdd78d66' => 'Un miembro interesado en uno de mis anuncios',
 	'40698b8f' => 'Escrito para %s. Cambia el idioma de la administración para traducir esta categoría; los demás idiomas conservan su texto.',
+	'99680edb' => 'Tu mensaje va a la mensajería del sitio: la conversación con el vendedor continúa allí.',
+	'4fd041b0' => 'El vendedor recibirá tu mensaje por correo electrónico, con tu dirección para responderte.',
+	'10f03736' => 'Demasiados mensajes recientes. Vuelve a intentarlo en %d minuto(s).',
+	'fea60120' => 'Anuncio: %s',
+	'1081fd0a' => 'Tu anuncio «%s»',
+	'4531af76' => '%s te escribe sobre tu anuncio «%s»:',
 ];

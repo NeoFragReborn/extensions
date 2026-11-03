@@ -87,4 +87,10 @@ return [
 	'18755269' => 'La validation ou le refus de mes annonces',
 	'fdd78d66' => 'Un membre intéressé par l’une de mes annonces',
 	'40698b8f' => 'Écrit pour %s. Change la langue de l\'administration pour traduire cette catégorie ; les autres langues gardent leur texte.',
+	'99680edb' => 'Ton message part dans la messagerie du site : la conversation avec le vendeur s’y poursuit.',
+	'4fd041b0' => 'Le vendeur recevra ton message par e-mail, avec ton adresse pour te répondre.',
+	'10f03736' => 'Trop de messages récents. Réessaye dans %d minute(s).',
+	'fea60120' => 'Annonce : %s',
+	'1081fd0a' => 'Ton annonce « %s »',
+	'4531af76' => '%s t’écrit au sujet de ton annonce « %s » :',
 ];

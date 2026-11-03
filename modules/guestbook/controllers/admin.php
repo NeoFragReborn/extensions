@@ -115,7 +115,7 @@ class Admin extends Controller_Module
 				.'</div>';
 
 			$body = '<form method="post" action="'.nf_texte(url($this->url->request)).'">'.$bulk_bar.$body.'</form>'
-				.'<script>(function(){var a=document.getElementById("nf-bulk-all");if(a){a.addEventListener("change",function(){document.querySelectorAll(".nf-bulk-cb").forEach(function(c){c.checked=a.checked;});});}})();</script>';
+				.'<script'.nf_nonce_attr().'>(function(){var a=document.getElementById("nf-bulk-all");if(a){a.addEventListener("change",function(){document.querySelectorAll(".nf-bulk-cb").forEach(function(c){c.checked=a.checked;});});}})();</script>';
 		}
 
 		$body = $toolbar.$body.$pagination;

@@ -3,7 +3,7 @@ declare(strict_types=1);
 /**
  * https://neofr.ag
  * Module Petites annonces — annonces membres (offre/demande) catégorisées,
- * contact vendeur via notification, modération a priori optionnelle.
+ * contact vendeur par la messagerie du site (ou par courriel sans elle), modération a priori optionnelle.
  */
 
 namespace NF\Modules\Classifieds;
@@ -149,7 +149,8 @@ class Classifieds extends Module
 	{
 		return [
 			['type' => 'classifieds-status',  'titre' => (string) $this->lang('La validation ou le refus de mes annonces'), 'ordre' => 50],
-			['type' => 'classifieds-contact', 'titre' => (string) $this->lang('Un membre intéressé par l’une de mes annonces'), 'ordre' => 51],
+			// Sans messagerie, le message d'un acheteur part par courriel : le membre peut le refuser (audit du 2026-11-02).
+			['type' => 'classifieds-contact', 'titre' => (string) $this->lang('Un membre intéressé par l’une de mes annonces'), 'email' => TRUE, 'ordre' => 51],
 		];
 	}
 }

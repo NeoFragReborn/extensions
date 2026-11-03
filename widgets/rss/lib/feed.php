@@ -45,18 +45,7 @@ class Feed
 			return [];
 		}
 
-		// Un DOCTYPE dans un flux n'a aucun usage légitime et ouvre la porte aux entités externes.
-		if (stripos(substr($xml, 0, 512), '<!DOCTYPE') !== FALSE)
-		{
-			return [];
-		}
-
-		$precedent = libxml_use_internal_errors(TRUE);
-		$racine    = simplexml_load_string($xml, SimpleXMLElement::class, LIBXML_NONET | LIBXML_NOCDATA);
-		libxml_clear_errors();
-		libxml_use_internal_errors($precedent);
-
-		if (!$racine instanceof SimpleXMLElement)
+		if (!($racine = self::charger($xml)))
 		{
 			return [];
 		}
@@ -87,17 +76,7 @@ class Feed
 	{
 		$xml = trim($xml);
 
-		if ($xml === '' || stripos(substr($xml, 0, 512), '<!DOCTYPE') !== FALSE)
-		{
-			return '';
-		}
-
-		$precedent = libxml_use_internal_errors(TRUE);
-		$racine    = simplexml_load_string($xml, SimpleXMLElement::class, LIBXML_NONET | LIBXML_NOCDATA);
-		libxml_clear_errors();
-		libxml_use_internal_errors($precedent);
-
-		if (!$racine instanceof SimpleXMLElement)
+		if ($xml === '' || !($racine = self::charger($xml)))
 		{
 			return '';
 		}
@@ -112,6 +91,37 @@ class Feed
 		}
 
 		return '';
+	}
+
+	/**
+	 * Le document analysé, ou NULL s'il porte une DTD.
+	 *
+	 * Un DOCTYPE ou une déclaration d'entité n'a aucun usage légitime dans un flux, et ouvre la porte aux entités
+	 * externes. On ne les cherchait que dans les 512 premiers octets : il suffisait de faire précéder le DOCTYPE d'un
+	 * commentaire ou d'espaces pour passer. On les cherche désormais dans TOUT le document — et, une fois analysé, on
+	 * refuse encore celui qui a une DTD : un flux codé autrement qu'en UTF-8 (UTF-16, par exemple) écrit son
+	 * `<!DOCTYPE` en octets qu'une recherche de texte ne reconnaît pas (audit du 2026-11-02).
+	 */
+	private static function charger(string $xml): ?SimpleXMLElement
+	{
+		if (stripos($xml, '<!DOCTYPE') !== FALSE || stripos($xml, '<!ENTITY') !== FALSE)
+		{
+			return NULL;
+		}
+
+		$precedent = libxml_use_internal_errors(TRUE);
+		$racine    = simplexml_load_string($xml, SimpleXMLElement::class, LIBXML_NONET | LIBXML_NOCDATA);
+		libxml_clear_errors();
+		libxml_use_internal_errors($precedent);
+
+		if (!$racine instanceof SimpleXMLElement)
+		{
+			return NULL;
+		}
+
+		$document = dom_import_simplexml($racine)->ownerDocument;
+
+		return $document !== NULL && $document->doctype === NULL ? $racine : NULL;
 	}
 
 	/**

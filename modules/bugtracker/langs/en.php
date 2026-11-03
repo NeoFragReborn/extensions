@@ -74,4 +74,6 @@ return [
 	'bde466c1' => 'All',
 	'8f685755' => 'Ticket updated, but not its status: “Duplicate” needs the number of another existing ticket.',
 	'a20182a6' => 'Ticket #',
+	'0e3d86d6' => 'Too many recent tickets. Try again in %d minute(s).',
+	'06272c15' => 'Too many recent comments. Try again in %d minute(s).',
 ];

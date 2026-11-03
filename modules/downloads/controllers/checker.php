@@ -42,7 +42,17 @@ class Checker extends Module_Checker
 
 		if (!empty($file))
 		{
-			NeoFrag()->db->execute('UPDATE nf_downloads SET downloads_count = downloads_count + 1 WHERE id = '.(int)$id);
+			// Un clic ne compte qu'une fois par jour, par réseau (Rate_Limit::bloc_ip) et par élément : un simple GET
+			// répété gonflait le compteur à volonté. La redirection, elle, part à chaque fois (audit du 2026-11-02).
+			$limite = new \NF\NeoFrag\Libraries\Rate_Limit($this);
+			$cle    = 'clic:downloads:'.(int) $id.':ip:'.\NF\NeoFrag\Libraries\Rate_Limit::bloc_ip();
+
+			if ($limite->check($cle)['allowed'])
+			{
+				$limite->hit($cle, 1, 86400, 86400);
+				NeoFrag()->db->execute('UPDATE nf_downloads SET downloads_count = downloads_count + 1 WHERE id = '.(int)$id);
+			}
+
 			return [$file];
 		}
 	}

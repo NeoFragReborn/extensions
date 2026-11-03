@@ -96,7 +96,10 @@ class Index extends Controller_Module
 
 	private function _emit($channel_title, $self_path, $items)
 	{
-		$base = ($this->url->https ? 'https' : 'http').'://'.$this->url->host.$this->url->base;
+		// L'origine déclarée du site (site_origin(), comme absolute_url()), pas l'en-tête Host de la requête : un
+		// Host forgé, mis en cache par un intermédiaire, faisait pointer les liens du flux vers un autre domaine
+		// (audit du 2026-11-02).
+		$base = site_origin().$this->url->base;
 
 		header('Content-Type: application/rss+xml; charset=UTF-8');
 

@@ -84,4 +84,10 @@ return [
 	'18755269' => 'When my ads are approved or rejected',
 	'fdd78d66' => 'A member interested in one of my ads',
 	'40698b8f' => 'Written for %s. Switch the admin language to translate this category; the other languages keep their text.',
+	'99680edb' => 'Your message goes to the site\'s messaging: the conversation with the seller continues there.',
+	'4fd041b0' => 'The seller will receive your message by email, with your address so they can reply.',
+	'10f03736' => 'Too many recent messages. Try again in %d minute(s).',
+	'fea60120' => 'Listing: %s',
+	'1081fd0a' => 'Your listing “%s”',
+	'4531af76' => '%s is writing to you about your listing “%s”:',
 ];

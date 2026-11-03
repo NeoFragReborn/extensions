@@ -72,4 +72,6 @@ return [
 	'680a5f7e' => 'Ces tickets ouverts ressemblent au vôtre : s’il s’agit du même sujet, ajoutez-y plutôt un commentaire.',
 	'8f685755' => 'Ticket mis à jour, mais pas son statut : « Doublon » demande le numéro d’un autre ticket existant.',
 	'a20182a6' => 'Ticket #',
+	'0e3d86d6' => 'Trop de tickets récents. Réessaye dans %d minute(s).',
+	'06272c15' => 'Trop de commentaires récents. Réessaye dans %d minute(s).',
 ];
