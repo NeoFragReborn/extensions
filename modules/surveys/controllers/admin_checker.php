@@ -111,14 +111,24 @@ class Admin_Checker extends Module_Checker
 		}
 		return $s ? [$s] : NULL;
 	}
+	/**
+	 * Le sondage à fermer ou à supprimer : ces deux gestes n'ont besoin que de son identifiant. Ils lisaient encore
+	 * `nf_surveys.title`, passé dans `nf_surveys_lang` le 2026-10-15 : la requête échouait, et ni « Fermer » ni
+	 * « Supprimer » ne marchait plus (2026-12-27).
+	 */
+	private function _sondage(int $id): ?array
+	{
+		return NeoFrag()->db->select('id')->from('nf_surveys')->where('id', $id)->row(FALSE) ?: NULL;
+	}
+
 	public function _delete($id, $title)
 	{
-		$s = NeoFrag()->db->select('id', 'title')->from('nf_surveys')->where('id', $id)->row();
+		$s = $this->_sondage((int) $id);
 		return $s ? [$s] : NULL;
 	}
 	public function _close($id, $title)
 	{
-		$s = NeoFrag()->db->select('id', 'title')->from('nf_surveys')->where('id', $id)->row();
+		$s = $this->_sondage((int) $id);
 		return $s ? [$s] : NULL;
 	}
 }

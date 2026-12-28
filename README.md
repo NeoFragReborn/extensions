@@ -1,14 +1,14 @@
 <div align="center">
 
-<a href="https://neofrag-reborn.xyz"><img src="https://neofrag-reborn.xyz/themes/vitrine/images/partage/fr.png" alt="NeoFrag Reborn — le CMS libre des communautés" width="720"></a>
+<a href="https://neofrag-reborn.xyz"><img src="docs/identite/banniere.png" alt="NeoFrag Reborn — les addons à la carte" width="820"></a>
 
-# NeoFrag Reborn — les addons à la carte
+# <img src="docs/identite/logo.svg" alt="" width="34"> NeoFrag Reborn — les addons à la carte
 
 **Les modules, widgets et thèmes à ajouter à un site NeoFrag Reborn, depuis son marketplace.**
 
 [![Version](https://img.shields.io/github/v/release/NeoFragReborn/extensions?label=version&color=2dd4bf)](https://github.com/NeoFragReborn/extensions/releases/latest)
 [![CI](https://img.shields.io/github/actions/workflow/status/NeoFragReborn/extensions/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white)](https://github.com/NeoFragReborn/extensions/actions/workflows/ci.yml)
-[![PHP 8.2 à 8.5](https://img.shields.io/badge/PHP-8.2%20%C3%A0%208.5-777bb4.svg?logo=php&logoColor=white)](https://github.com/NeoFragReborn/neofrag/blob/main/docs/guide/installation.md#prérequis)
+[![PHP 8.3 à 8.5](https://img.shields.io/badge/PHP-8.3%20%C3%A0%208.5-777bb4.svg?logo=php&logoColor=white)](https://github.com/NeoFragReborn/neofrag/blob/main/docs/guide/installation.md#prérequis)
 [![Licence LGPL-3.0-or-later](https://img.shields.io/badge/licence-LGPL--3.0--or--later-blue.svg)](COPYING.LESSER)
 [![Discord](https://img.shields.io/badge/Discord-rejoindre-5865F2.svg?logo=discord&logoColor=white)](https://discord.gg/UmBRbwxtch)
 
@@ -23,6 +23,9 @@ n'installe pas d'office : une installation les ajoute après coup, depuis son ad
 (*Système → Thèmes & addons → Marketplace*), ou en envoyant leur archive par *Ajouter*. Le paquet
 d'installation du CMS les contient déjà tous ; le marketplace sert à les mettre à jour, et à les
 reprendre après une suppression.
+
+> 🧩 **Ils suivent les versions du CMS.** Chaque version de NeoFrag Reborn publie ici ses addons à la carte ;
+> le marketplace de l'administration les propose, chaque archive vérifiée par son empreinte SHA-256.
 
 ## 📦 Installer un addon
 
@@ -173,6 +176,11 @@ NeoFrag a été créé par **Michaël BILCOT** (FoxLey) et **Jérémy VALENTIN**
 gardent leur signature, dans la colonne *Auteur* des tableaux. Le thème Extend est le portage du thème de
 **Chewbaka**, et les Dons celui du module de **HiddenBlob**, d'après **majiid**. Merci à eux, et à ceux
 dont les idées ont inspiré d'autres addons.
+
+## 🎨 Identité
+
+Le logo et la bannière viennent du kit d'identité de NeoFrag Reborn (`docs/identite` : logo de 1024 à 16 px,
+favicon, bannière), dans les couleurs et les polices du site.
 
 ## 📜 Licence
 
