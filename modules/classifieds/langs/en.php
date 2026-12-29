@@ -90,4 +90,5 @@ return [
 	'fea60120' => 'Listing: %s',
 	'1081fd0a' => 'Your listing “%s”',
 	'4531af76' => '%s is writing to you about your listing “%s”:',
+	'b48fd435' => 'Your message could not be passed on to the seller.',
 ];

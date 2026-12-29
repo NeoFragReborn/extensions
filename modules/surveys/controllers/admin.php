@@ -164,8 +164,7 @@ class Admin extends Controller_Module
 			if ($is_new)
 			{
 				$data['user_id'] = $this->user->id;
-				NeoFrag()->db->insert('nf_surveys', $data);
-				$survey_id = (int)NeoFrag()->db->driver()->insert_id();
+				$survey_id = (int) NeoFrag()->db->insert('nf_surveys', $data);
 			}
 			else
 			{
@@ -276,8 +275,7 @@ class Admin extends Controller_Module
 			}
 			else
 			{
-				NeoFrag()->db->insert('nf_surveys_options', ['survey_id' => $survey_id, 'sort_order' => $rang]);
-				$id = (int) NeoFrag()->db->driver()->insert_id();
+				$id = (int) NeoFrag()->db->insert('nf_surveys_options', ['survey_id' => $survey_id, 'sort_order' => $rang]);
 			}
 
 			NeoFrag()->db->ecrire_lang('nf_surveys_options_lang', ['option_id' => $id, 'lang' => $langue], ['label' => $ligne]);

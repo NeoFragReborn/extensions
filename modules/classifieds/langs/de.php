@@ -90,4 +90,5 @@ return [
 	'fea60120' => 'Anzeige: %s',
 	'1081fd0a' => 'Deine Anzeige „%s“',
 	'4531af76' => '%s schreibt dir wegen deiner Anzeige „%s“:',
+	'b48fd435' => 'Deine Nachricht konnte nicht an den Verkäufer übermittelt werden.',
 ];

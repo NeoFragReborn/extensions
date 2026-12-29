@@ -172,8 +172,7 @@ class Index extends Controller_Module
 				$moderation       = !empty($this->config->classifieds_moderation);
 				$data['user_id']  = (int)$this->user->id;
 				$data['status']   = $moderation ? 'pending' : 'published';
-				NeoFrag()->db->insert('nf_classifieds', $data);
-				$id = (int)NeoFrag()->db->driver()->insert_id();
+				$id = (int) NeoFrag()->db->insert('nf_classifieds', $data);
 				notify($moderation ? $this->lang('Annonce envoyée, en attente de validation.') : $this->lang('Annonce publiée.'));
 				redirect('classifieds/'.$id.'/'.url_title($post['title']));
 			}
@@ -261,7 +260,15 @@ class Index extends Controller_Module
 		// Un membre sous shadow ban croit son message parti ; rien ne quitte le site.
 		if (!$this->moderation->est_masque($moi))
 		{
-			$adresse = $messagerie ? $this->_par_la_messagerie($messagerie, $ad, $message) : $this->_par_courriel($ad, $message);
+			$adresse = $messagerie ? $this->_par_la_messagerie($messagerie, $ad, $message) : '';
+
+			// Rien n'est confirmé qui ne soit parti : l'acheteur lisait « Message envoyé » alors que son texte était perdu
+			// (2026-12-29).
+			if ($adresse === '' && !$this->_par_courriel($ad, $message))
+			{
+				notify($this->lang('Ton message n’a pas pu être transmis au vendeur.'), 'danger');
+				redirect($retour);
+			}
 
 			if ($notifications = $this->module('notifications'))
 			{
@@ -279,12 +286,15 @@ class Index extends Controller_Module
 		redirect($retour);
 	}
 
-	/** La messagerie du site (module talks), si elle est là et allumée. */
+	/**
+	 * La messagerie du site (module talks), si elle est là, allumée, et ouverte à celui qui écrit : sans le droit « Créer une
+	 * conversation », son message part par courriel, et le formulaire le lui dit.
+	 */
 	private function _messagerie(): ?\NF\NeoFrag\Addons\Module
 	{
 		$talks = $this->module('talks');
 
-		return $talks instanceof \NF\NeoFrag\Addons\Module && $talks->is_enabled() ? $talks : NULL;
+		return $talks instanceof \NF\NeoFrag\Addons\Module && $talks->is_enabled() && $this->access('talks', 'create_conversation') ? $talks : NULL;
 	}
 
 	/**
@@ -330,16 +340,16 @@ class Index extends Controller_Module
 	/**
 	 * Sans messagerie : un courriel au vendeur, dans sa langue, s'il en veut pour ce type d'avis. L'expéditeur reste
 	 * l'adresse du site ; l'acheteur est en adresse de réponse (même règle que modules/contact), et le formulaire
-	 * l'a prévenu. Le texte est échappé : il part tel qu'écrit, sans balise.
+	 * l'a prévenu. Le texte est échappé : il part tel qu'écrit, sans balise. FAUX si rien n'est parti.
 	 */
-	private function _par_courriel(array $ad, string $message): string
+	private function _par_courriel(array $ad, string $message): bool
 	{
 		$vendeur = (int) $ad['user_id'];
 		$compte  = $this->db->select('email', 'username')->from('nf_user')->where('id', $vendeur)->where('deleted', '0')->row(FALSE);
 
 		if (empty($compte['email']) || (($notifications = $this->module('notifications')) && !$notifications->veut($vendeur, 'classifieds-contact', 'email')))
 		{
-			return '';
+			return FALSE;
 		}
 
 		$acheteur = (string) $this->user->username;
@@ -348,8 +358,13 @@ class Index extends Controller_Module
 
 		try
 		{
-			nf_dans_la_langue_du_membre($vendeur, fn () => $this->email
-				->reply_to((string) $this->user->email, $acheteur)
+			// Un acheteur inscrit par un service n'a pas forcément d'adresse : le vendeur le retrouve par l'annonce et son pseudo.
+			if ((string) $this->user->email !== '')
+			{
+				$this->email->reply_to((string) $this->user->email, $acheteur);
+			}
+
+			return (bool) nf_dans_la_langue_du_membre($vendeur, fn () => $this->email
 				->to((string) $compte['email'])
 				->subject((string) $this->lang('Ton annonce « %s »', $titre))
 				->message('default', [
@@ -364,7 +379,7 @@ class Index extends Controller_Module
 			trigger_error('classifieds : courriel au vendeur non envoyé ('.$e->getMessage().')', E_USER_WARNING);
 		}
 
-		return '';
+		return FALSE;
 	}
 
 	/**

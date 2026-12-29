@@ -286,7 +286,7 @@ class Admin extends Controller_Module
 
 			if ($is_new)
 			{
-				NeoFrag()->db->insert('nf_articles', [
+				$new_id = (int) NeoFrag()->db->insert('nf_articles', [
 					'category_id' => (int)$post['category_id'],
 					'user_id'     => $this->user->id,
 					'image_id'    => $post['image'] ?: NULL,
@@ -297,7 +297,6 @@ class Admin extends Controller_Module
 					'series_order' => $rang,
 					'views'       => 0
 				]);
-				$new_id = (int)NeoFrag()->db->driver()->insert_id();
 
 				NeoFrag()->db->insert('nf_articles_lang', [
 					'article_id' => $new_id,
@@ -431,10 +430,9 @@ class Admin extends Controller_Module
 
 		if ($this->form()->is_valid($post))
 		{
-			NeoFrag()->db->insert('nf_articles_categories', [
+			$cat_id = (int) NeoFrag()->db->insert('nf_articles_categories', [
 				'name' => $post['name']
 			]);
-			$cat_id = (int)NeoFrag()->db->driver()->insert_id();
 
 			foreach (['fr', 'en'] as $lang)
 			{

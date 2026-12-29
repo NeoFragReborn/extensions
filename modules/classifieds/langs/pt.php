@@ -90,4 +90,5 @@ return [
 	'fea60120' => 'Anúncio: %s',
 	'1081fd0a' => 'O teu anúncio «%s»',
 	'4531af76' => '%s escreve-te sobre o teu anúncio «%s»:',
+	'b48fd435' => 'A tua mensagem não pôde ser transmitida ao vendedor.',
 ];
