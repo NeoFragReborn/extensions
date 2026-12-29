@@ -81,9 +81,11 @@ class Index extends Controller_Module
 					.'<div class="progress" style="height:8px"><div class="progress-bar" role="progressbar" style="width:'.$pct.'%"></div></div>'
 					.'</div>';
 			}
-			if (!$closed && !$user_voted && $this->user())
+			// Voir les résultats n'empêche pas de voter : le formulaire suit. Un simple lien le remplaçait, qui n'envoyait
+			// aucune réponse — personne ne votait à un sondage aux résultats « toujours visibles » (2026-12-29).
+			if (!$closed && !$user_voted)
 			{
-				$body .= '<a class="btn btn-primary mt-3" href="'.url('surveys/vote/'.$survey['id'].'/'.url_title($survey['title'])).'">'.$this->lang('Voter').'</a>';
+				$body .= '<hr>'.($this->user() ? $this->_formulaire_de_vote($survey, $options) : $this->_invitation_a_se_connecter());
 			}
 		}
 		else if ($user_voted || $closed)
@@ -108,29 +110,44 @@ class Index extends Controller_Module
 				$body .= '<li>'.nf_texte($o['label']).'</li>';
 			}
 
-			$body .= '</ul><div class="alert alert-info d-flex align-items-center justify-content-between gap-2 mb-0">'.$this->lang('Connecte-toi pour voter.')
-				.' <a class="btn btn-primary btn-sm" href="'.url('user/login').'">'.icon('fas fa-sign-in-alt').' '.$this->lang('Se connecter').'</a></div>';
+			$body .= '</ul>'.$this->_invitation_a_se_connecter();
 		}
 		else
 		{
-			// Form de vote
-			$body .= '<form method="post" action="'.url('surveys/vote/'.$survey['id'].'/'.url_title($survey['title'])).'">';
-
-			foreach ($options as $o)
-			{
-				$type = $survey['multiple_choice'] ? 'checkbox' : 'radio';
-				$name = $survey['multiple_choice'] ? 'option_ids[]' : 'option_ids';
-				$body .= '<div class="form-check">';
-				$body .= '<input class="form-check-input" type="'.$type.'" name="'.$name.'" id="opt-'.(int)$o['id'].'" value="'.(int)$o['id'].'" required>';
-				$body .= '<label class="form-check-label" for="opt-'.(int)$o['id'].'">'.nf_texte($o['label']).'</label>';
-				$body .= '</div>';
-			}
-
-			$body .= '<button type="submit" class="btn btn-primary mt-3"><i class="fas fa-check"></i> '.$this->lang('Voter').'</button>';
-			$body .= '</form>';
+			$body .= $this->_formulaire_de_vote($survey, $options);
 		}
 
 		return $this->panel()->title($survey['title'], 'fas fa-poll')->body($body);
+	}
+
+	private function _invitation_a_se_connecter(): string
+	{
+		return '<div class="alert alert-info d-flex align-items-center justify-content-between gap-2 mb-0">'.$this->lang('Connecte-toi pour voter.')
+			.' <a class="btn btn-primary btn-sm" href="'.url('user/login').'">'.icon('fas fa-sign-in-alt').' '.$this->lang('Se connecter').'</a></div>';
+	}
+
+	/**
+	 * Les réponses à cocher, et le bouton. `required` ne vaut que pour un choix unique : sur des cases, le navigateur
+	 * l'exige de CHACUNE, et obligeait à tout cocher. Un choix multiple laissé vide est refusé par _vote().
+	 *
+	 * @param array<string, mixed>       $survey
+	 * @param list<array<string, mixed>> $options
+	 */
+	private function _formulaire_de_vote(array $survey, array $options): string
+	{
+		$multiple = (bool) $survey['multiple_choice'];
+		$html     = '<form method="post" action="'.url('surveys/vote/'.$survey['id'].'/'.url_title($survey['title'])).'">';
+
+		foreach ($options as $o)
+		{
+			$id    = (int) $o['id'];
+			$html .= '<div class="form-check">'
+				.'<input class="form-check-input" type="'.($multiple ? 'checkbox' : 'radio').'" name="option_ids'.($multiple ? '[]' : '').'" id="opt-'.$id.'" value="'.$id.'"'.($multiple ? '' : ' required').'>'
+				.'<label class="form-check-label" for="opt-'.$id.'">'.nf_texte($o['label']).'</label>'
+				.'</div>';
+		}
+
+		return $html.'<button type="submit" class="btn btn-primary mt-3"><i class="fas fa-check"></i> '.$this->lang('Voter').'</button></form>';
 	}
 
 	public function _vote($survey)
@@ -139,7 +156,7 @@ class Index extends Controller_Module
 
 		// Un vote à la fois par membre et par sondage : deux envois simultanés lisaient tous deux « pas encore voté » et
 		// votaient deux fois (audit du 2026-11-02). Le verrou tombe avec la connexion, à la fin de la requête.
-		NeoFrag()->db->execute('SELECT GET_LOCK("nf_sondage_'.(int) $survey['id'].'_'.(int) $user->id.'", 5)');
+		NeoFrag()->db->query('SELECT GET_LOCK("nf_sondage_'.(int) $survey['id'].'_'.(int) $user->id.'", 5) AS verrou')->row();
 
 		// Anti double vote
 		$has_voted = !NeoFrag()->db->from('nf_surveys_votes')->where('survey_id', $survey['id'])->where('user_id', $user->id)->empty();
