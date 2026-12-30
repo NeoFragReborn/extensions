@@ -151,4 +151,6 @@ return [
 	'c1e70843' => 'Parte %d di %d',
 	'25537dc4' => 'Tutti i suoi articoli',
 	'2bce194d' => 'Un articolo in una categoria che seguo',
+	'7f94752d' => 'Salvataggio non riuscito. Controlla la lunghezza dei testi, poi riprova.',
+	'ed54616d' => 'Eliminazione non riuscita. Riprova tra un attimo.',
 ];

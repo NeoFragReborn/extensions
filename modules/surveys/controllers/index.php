@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace NF\Modules\Surveys\Controllers;
+use NF\NeoFrag\Erreur_SQL;
 use NF\NeoFrag\Loadables\Controllers\Module as Controller_Module;
 use NF\Modules\Surveys\Surveys;
 
@@ -156,7 +157,14 @@ class Index extends Controller_Module
 
 		// Un vote à la fois par membre et par sondage : deux envois simultanés lisaient tous deux « pas encore voté » et
 		// votaient deux fois (audit du 2026-11-02). Le verrou tombe avec la connexion, à la fin de la requête.
-		NeoFrag()->db->query('SELECT GET_LOCK("nf_sondage_'.(int) $survey['id'].'_'.(int) $user->id.'", 5) AS verrou')->row();
+		$verrou = NeoFrag()->db->query('SELECT GET_LOCK("nf_sondage_'.(int) $survey['id'].'_'.(int) $user->id.'", 5) AS verrou')->row();
+
+		// Pas obtenu en cinq secondes : l'autre envoi est encore en cours, et rien n'empêcherait de voter deux fois.
+		if (!is_scalar($verrou) || (int) $verrou !== 1)
+		{
+			notify($this->lang('Ton vote n’a pas pu être enregistré. Réessaie dans un instant.'), 'danger');
+			redirect('surveys/'.$survey['id'].'/'.url_title($survey['title']));
+		}
 
 		// Anti double vote
 		$has_voted = !NeoFrag()->db->from('nf_surveys_votes')->where('survey_id', $survey['id'])->where('user_id', $user->id)->empty();
@@ -214,16 +222,54 @@ class Index extends Controller_Module
 			redirect('surveys/'.$survey['id'].'/'.url_title($survey['title']));
 		}
 
-		foreach ($valid_ids as $opt_id)
+		if ($this->_enregistrer_vote((int) $survey['id'], (int) $user->id, $valid_ids))
 		{
-			NeoFrag()->db->insert('nf_surveys_votes', [
-				'survey_id' => $survey['id'],
-				'option_id' => $opt_id,
-				'user_id'   => $user->id
-			]);
+			notify($this->lang('Merci pour ton vote !'));
+		}
+		else
+		{
+			notify($this->lang('Ton vote n’a pas pu être enregistré. Réessaie dans un instant.'), 'danger');
 		}
 
-		notify($this->lang('Merci pour ton vote !'));
 		redirect('surveys/'.$survey['id'].'/'.url_title($survey['title']));
+	}
+
+	/**
+	 * Toutes les réponses choisies, ou aucune : une seule enregistrée sur trois, et le membre ne pouvait plus voter, son
+	 * vote étant jugé fait (audit du 2026-12-29). FAUX si la base refuse.
+	 *
+	 * @param list<int> $reponses
+	 */
+	private function _enregistrer_vote(int $survey_id, int $user_id, array $reponses): bool
+	{
+		$db = NeoFrag()->db;
+		$db->transaction();
+
+		try
+		{
+			foreach ($reponses as $option_id)
+			{
+				$db->insert('nf_surveys_votes', [
+					'survey_id' => $survey_id,
+					'option_id' => $option_id,
+					'user_id'   => $user_id
+				]);
+			}
+
+			$db->commit();
+
+			return TRUE;
+		}
+		catch (Erreur_SQL)
+		{
+			$db->rollback();
+
+			return FALSE;
+		}
+		catch (\Throwable $e)
+		{
+			$db->rollback();
+			throw $e;
+		}
 	}
 }

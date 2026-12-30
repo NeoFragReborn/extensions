@@ -77,4 +77,7 @@ return [
 	'960775de' => 'Encuesta modificada. %d respuesta retirada, con sus votos.|Encuesta modificada. %d respuestas retiradas, con sus votos.',
 	'31e39bcc' => 'Encuesta modificada. Se conservan los votos.',
 	'2d888ebf' => 'Inicia sesión para votar.',
+	'ed54616d' => 'No se ha podido eliminar. Vuelve a intentarlo en un momento.',
+	'7f94752d' => 'No se ha podido guardar. Comprueba la longitud de los textos y vuelve a intentarlo.',
+	'd9846942' => 'No se ha podido registrar tu voto. Vuelve a intentarlo en un momento.',
 ];

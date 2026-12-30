@@ -46,4 +46,9 @@ return [
 	'5a7a9517' => 'Physical product (merch)',
 	'e0c070fd' => 'The page has expired: reload it, then try again.',
 	'48cead6e' => 'Written for %s. Switch the admin language to translate this item; the other languages keep their text.',
+	'f67594bb' => 'This group does not exist: enter the ID of a group created on the site.',
+	'fa73f145' => 'Enter a number of days, 1 or more.',
+	'b28a46f4' => 'Item updated',
+	'5b798de4' => 'Item created',
+	'7f94752d' => 'Saving failed. Check the length of your texts, then try again.',
 ];

@@ -151,4 +151,6 @@ return [
 	'c1e70843' => 'Teil %d von %d',
 	'25537dc4' => 'Alle Beiträge',
 	'2bce194d' => 'Ein Beitrag in einer Kategorie, der ich folge',
+	'7f94752d' => 'Das Speichern ist fehlgeschlagen. Prüfe die Länge der Texte und versuche es noch einmal.',
+	'ed54616d' => 'Das Löschen ist fehlgeschlagen. Versuche es gleich noch einmal.',
 ];

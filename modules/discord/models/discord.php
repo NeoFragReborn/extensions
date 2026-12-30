@@ -401,7 +401,7 @@ class Discord extends Model
 		}
 
 		$authentificateur = (int) $this->authentificateur();
-		$mot_de_passe     = (string) $this->db->select('password')->from('nf_user')->where('id', $membre['user_id'])->row();
+		$mot_de_passe     = (string) ($this->db->select('password')->from('nf_user')->where('id', $membre['user_id'])->row() ?: '');
 		$autres           = (int) $this->db->select('COUNT(*)')->from('nf_user_auth')->where('user_id', $membre['user_id'])->where('authenticator_id <>', $authentificateur)->row();
 
 		if ($mot_de_passe === '' && !$autres)
@@ -627,7 +627,7 @@ class Discord extends Model
 
 	public function supprimer_salon(int $mapping_id): void
 	{
-		$salon = (string) $this->db->select('channel_id')->from('nf_discord_channels')->where('mapping_id', $mapping_id)->row();
+		$salon = (string) ($this->db->select('channel_id')->from('nf_discord_channels')->where('mapping_id', $mapping_id)->row() ?: '');
 
 		$this->db->where('mapping_id', $mapping_id)->delete('nf_discord_channels');
 

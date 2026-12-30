@@ -46,4 +46,9 @@ return [
 	'5a7a9517' => 'Physisches Produkt (Merch)',
 	'e0c070fd' => 'Die Seite ist abgelaufen: Lade sie neu und versuche es dann erneut.',
 	'48cead6e' => 'Für %s geschrieben. Wechsle die Sprache der Verwaltung, um diesen Artikel zu übersetzen; die anderen Sprachen behalten ihren Text.',
+	'f67594bb' => 'Diese Gruppe gibt es nicht: Gib die ID einer auf der Website erstellten Gruppe ein.',
+	'fa73f145' => 'Gib eine Anzahl von Tagen ein, 1 oder mehr.',
+	'b28a46f4' => 'Artikel geändert',
+	'5b798de4' => 'Artikel erstellt',
+	'7f94752d' => 'Das Speichern ist fehlgeschlagen. Prüfe die Länge der Texte und versuche es noch einmal.',
 ];

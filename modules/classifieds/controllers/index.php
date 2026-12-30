@@ -173,20 +173,32 @@ class Index extends Controller_Module
 				$data['user_id']  = (int)$this->user->id;
 				$data['status']   = $moderation ? 'pending' : 'published';
 				$id = (int) NeoFrag()->db->insert('nf_classifieds', $data);
-				notify($moderation ? $this->lang('Annonce envoyée, en attente de validation.') : $this->lang('Annonce publiée.'));
-				redirect('classifieds/'.$id.'/'.url_title($post['title']));
-			}
 
-			// Sous modération, une annonce modifiée y repasse : validée anodine, elle se réécrivait en arnaque et restait
-			// publiée (audit du 2026-11-02).
-			if (!empty($this->config->classifieds_moderation) && ($ad['status'] ?? '') === 'published')
+				if ($id)
+				{
+					notify($moderation ? $this->lang('Annonce envoyée, en attente de validation.') : $this->lang('Annonce publiée.'));
+					redirect('classifieds/'.$id.'/'.url_title($post['title']));
+				}
+			}
+			else
 			{
-				$data['status'] = 'pending';
+				// Sous modération, une annonce modifiée y repasse : validée anodine, elle se réécrivait en arnaque et restait
+				// publiée (audit du 2026-11-02).
+				if (!empty($this->config->classifieds_moderation) && ($ad['status'] ?? '') === 'published')
+				{
+					$data['status'] = 'pending';
+				}
+
+				// Zéro ligne : enregistrée sans rien changer. NULL : refusée par la base.
+				if (NeoFrag()->db->where('id', $ad['id'])->update('nf_classifieds', $data) !== NULL)
+				{
+					notify(($data['status'] ?? '') === 'pending' ? $this->lang('Annonce envoyée, en attente de validation.') : $this->lang('Annonce modifiée.'));
+					redirect('classifieds/'.$ad['id'].'/'.url_title($post['title']));
+				}
 			}
 
-			NeoFrag()->db->where('id', $ad['id'])->update('nf_classifieds', $data);
-			notify(($data['status'] ?? '') === 'pending' ? $this->lang('Annonce envoyée, en attente de validation.') : $this->lang('Annonce modifiée.'));
-			redirect('classifieds/'.$ad['id'].'/'.url_title($post['title']));
+			// Refusée par la base (un titre trop long…) : l'écran disait « publiée », et menait à une annonce introuvable.
+			$this->form()->error($this->lang('L’enregistrement a échoué. Vérifie la longueur des textes, puis réessaie.'), 'title');
 		}
 		else if ($refus)
 		{

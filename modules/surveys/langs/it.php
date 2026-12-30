@@ -77,4 +77,7 @@ return [
 	'960775de' => 'Sondaggio modificato. %d risposta rimossa, con i suoi voti.|Sondaggio modificato. %d risposte rimosse, con i loro voti.',
 	'31e39bcc' => 'Sondaggio modificato. I voti sono conservati.',
 	'2d888ebf' => 'Accedi per votare.',
+	'ed54616d' => 'Eliminazione non riuscita. Riprova tra un attimo.',
+	'7f94752d' => 'Salvataggio non riuscito. Controlla la lunghezza dei testi, poi riprova.',
+	'd9846942' => 'Non è stato possibile registrare il tuo voto. Riprova tra un attimo.',
 ];

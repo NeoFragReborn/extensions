@@ -76,4 +76,7 @@ return [
 	'960775de' => 'Poll updated. %d answer removed, along with its votes.|Poll updated. %d answers removed, along with their votes.',
 	'31e39bcc' => 'Poll updated. The votes are kept.',
 	'2d888ebf' => 'Log in to vote.',
+	'ed54616d' => 'Deletion failed. Try again in a moment.',
+	'7f94752d' => 'Saving failed. Check the length of your texts, then try again.',
+	'd9846942' => 'Your vote could not be saved. Try again in a moment.',
 ];

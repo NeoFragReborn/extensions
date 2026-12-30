@@ -151,4 +151,6 @@ return [
 	'c1e70843' => 'Parte %d de %d',
 	'25537dc4' => 'Todas as suas publicações',
 	'2bce194d' => 'Uma publicação numa categoria que sigo',
+	'7f94752d' => 'Não foi possível guardar. Verifica o comprimento dos textos e tenta de novo.',
+	'ed54616d' => 'Não foi possível eliminar. Tenta de novo daqui a pouco.',
 ];

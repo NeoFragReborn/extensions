@@ -77,4 +77,7 @@ return [
 	'960775de' => 'Sondagem alterada. %d resposta retirada, com os seus votos.|Sondagem alterada. %d respostas retiradas, com os seus votos.',
 	'31e39bcc' => 'Sondagem alterada. Os votos são mantidos.',
 	'2d888ebf' => 'Inicia sessão para votar.',
+	'ed54616d' => 'Não foi possível eliminar. Tenta de novo daqui a pouco.',
+	'7f94752d' => 'Não foi possível guardar. Verifica o comprimento dos textos e tenta de novo.',
+	'd9846942' => 'Não foi possível registar o teu voto. Tenta de novo daqui a pouco.',
 ];

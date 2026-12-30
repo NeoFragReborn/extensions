@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace NF\Modules\Articles\Controllers;
 
+use NF\NeoFrag\Erreur_SQL;
 use NF\NeoFrag\Loadables\Controllers\Module as Controller_Module;
 
 class Admin extends Controller_Module
@@ -23,7 +24,8 @@ class Admin extends Controller_Module
 
 			if ($ids && in_array($action, ['publish', 'unpublish'], TRUE))
 			{
-				NeoFrag()->db->where('article_id', $ids)->update('nf_articles', ['published' => $action === 'publish' ? 1 : 0]);
+				// En texte : la colonne est une liste ('0', '1'), où le nombre 1 désigne la première valeur — « Publier » dépubliait.
+				NeoFrag()->db->where('article_id', $ids)->update('nf_articles', ['published' => $action === 'publish' ? '1' : '0']);
 				notify($this->lang('%d article mis à jour.|%d articles mis à jour.', count($ids), count($ids)));
 				redirect('admin/articles');
 			}
@@ -284,64 +286,81 @@ class Admin extends Controller_Module
 			$serie     = isset($series_array[(int) ($post['series_id'] ?? 0)]) && (int) ($post['series_id'] ?? 0) ? (int) $post['series_id'] : NULL;
 			$rang      = $serie ? max(0, min(65535, (int) ($post['series_order'] ?? 0))) : 0;
 
-			if ($is_new)
+			$article_id = $is_new ? NULL : (int) $article['article_id'];
+			$enregistre = FALSE;
+
+			// Le billet et son texte ensemble : un refus au milieu laissait un billet sans titre, et l'écran disait « créé ».
+			NeoFrag()->db->transaction();
+
+			try
 			{
-				$new_id = (int) NeoFrag()->db->insert('nf_articles', [
-					'category_id' => (int)$post['category_id'],
-					'user_id'     => $this->user->id,
-					'image_id'    => $post['image'] ?: NULL,
-					'date'        => !empty($post['date']) ? $post['date'] : NeoFrag()->date()->sql(),
-					'published'   => $published,
-					'featured'    => $featured,
-					'series_id'   => $serie,
-					'series_order' => $rang,
-					'views'       => 0
-				]);
+				if ($is_new)
+				{
+					$article_id = (int) NeoFrag()->db->insert('nf_articles', [
+						'category_id' => (int)$post['category_id'],
+						'user_id'     => $this->user->id,
+						'image_id'    => $post['image'] ?: NULL,
+						'date'        => !empty($post['date']) ? $post['date'] : NeoFrag()->date()->sql(),
+						'published'   => $published,
+						'featured'    => $featured,
+						'series_id'   => $serie,
+						'series_order' => $rang,
+						'views'       => 0
+					]);
 
-				NeoFrag()->db->insert('nf_articles_lang', [
-					'article_id' => $new_id,
-					'lang'       => $lang,
-					'title'      => $post['title'],
-					'excerpt'    => $post['excerpt'] ?? '',
-					'content'    => $post['content'],
-					'tags'       => $post['tags'] ?? ''
-				]);
+					NeoFrag()->db->insert('nf_articles_lang', [
+						'article_id' => $article_id,
+						'lang'       => $lang,
+						'title'      => $post['title'],
+						'excerpt'    => $post['excerpt'] ?? '',
+						'content'    => $post['content'],
+						'tags'       => $post['tags'] ?? ''
+					]);
+				}
+				else
+				{
+					NeoFrag()->db	->where('article_id', $article['article_id'])
+									->update('nf_articles', array_merge([
+										'category_id' => (int)$post['category_id'],
+										'image_id'   => $post['image'] ?: NULL,
+										'published'   => $published,
+										'featured'    => $featured,
+										'series_id'   => $serie,
+										'series_order' => $rang
+									], !empty($post['date']) ? ['date' => $post['date']] : []));
 
-				$this->_snapshot($new_id, $post, $this->lang('Création'));
+					NeoFrag()->db->ecrire_lang('nf_articles_lang', ['article_id' => $article['article_id'], 'lang' => $lang], [
+						'title'   => $post['title'],
+						'excerpt' => $post['excerpt'] ?? '',
+						'content' => $post['content'],
+						'tags'    => $post['tags'] ?? ''
+					]);
+				}
 
-				// Parution : émet event/webhook/gamification/notifications. Ne fait rien si programmé
-				// (date future) → l'endpoint de parution (cron) s'en chargera à l'heure réelle.
-				$this->model()->announce($new_id);
-
-				notify($this->lang('Article créé.'));
-				redirect('admin/articles');
+				NeoFrag()->db->commit();
+				$enregistre = TRUE;
 			}
-			else
+			catch (Erreur_SQL)
 			{
-				NeoFrag()->db	->where('article_id', $article['article_id'])
-								->update('nf_articles', array_merge([
-									'category_id' => (int)$post['category_id'],
-									'image_id'   => $post['image'] ?: NULL,
-									'published'   => $published,
-									'featured'    => $featured,
-									'series_id'   => $serie,
-									'series_order' => $rang
-								], !empty($post['date']) ? ['date' => $post['date']] : []));
+				NeoFrag()->db->rollback();
+				$this->form()->error($this->lang('L’enregistrement a échoué. Vérifie la longueur des textes, puis réessaie.'), 'title');
+			}
+			catch (\Throwable $e)
+			{
+				NeoFrag()->db->rollback();
+				throw $e;
+			}
 
-				NeoFrag()->db->ecrire_lang('nf_articles_lang', ['article_id' => $article['article_id'], 'lang' => $lang], [
-					'title'   => $post['title'],
-					'excerpt' => $post['excerpt'] ?? '',
-					'content' => $post['content'],
-					'tags'    => $post['tags'] ?? ''
-				]);
+			if ($enregistre)
+			{
+				$this->_snapshot($article_id, $post, $is_new ? $this->lang('Création') : $this->lang('Édition'));
 
-				$this->_snapshot($article['article_id'], $post, $this->lang('Édition'));
+				// Parution, si le billet est publiable maintenant (créé publié, brouillon → publié, date avancée) : émet
+				// event/webhook/gamification/notifications. Ne fait rien s'il est déjà annoncé, ou programmé (date
+				// future) → l'endpoint de parution (cron) s'en chargera à l'heure réelle.
+				$this->model()->announce($article_id);
 
-				// Parution si l'édition rend l'article publiable maintenant (brouillon → publié,
-				// ou date avancée à maintenant). No-op si déjà annoncé ou encore programmé.
-				$this->model()->announce($article['article_id']);
-
-				notify($this->lang('Article modifié.'));
+				notify($is_new ? $this->lang('Article créé.') : $this->lang('Article modifié.'));
 				redirect('admin/articles');
 			}
 		}
@@ -396,12 +415,16 @@ class Admin extends Controller_Module
 				$fields = $revision['fields'];
 				$lang   = $revision['lang'] ?: $this->config->lang->info()->name;
 
-				NeoFrag()->db->ecrire_lang('nf_articles_lang', ['article_id' => $article['article_id'], 'lang' => $lang], [
+				if (NeoFrag()->db->ecrire_lang('nf_articles_lang', ['article_id' => $article['article_id'], 'lang' => $lang], [
 					'title'   => $fields['title']   ?? '',
 					'excerpt' => $fields['excerpt'] ?? '',
 					'content' => $fields['content'] ?? '',
 					'tags'    => $fields['tags']    ?? ''
-				]);
+				]) === NULL)
+				{
+					notify($this->lang('L’enregistrement a échoué. Vérifie la longueur des textes, puis réessaie.'), 'danger');
+					redirect($history);
+				}
 
 				$this->_snapshot($article['article_id'], $fields, $this->lang('Restauration depuis #%d', (int)$revision_id));
 
@@ -430,21 +453,46 @@ class Admin extends Controller_Module
 
 		if ($this->form()->is_valid($post))
 		{
-			$cat_id = (int) NeoFrag()->db->insert('nf_articles_categories', [
-				'name' => $post['name']
-			]);
+			$enregistree = FALSE;
+			NeoFrag()->db->transaction();
 
-			foreach (['fr', 'en'] as $lang)
+			try
 			{
-				NeoFrag()->db->insert('nf_articles_categories_lang', [
-					'category_id' => $cat_id,
-					'lang'        => $lang,
-					'title'       => $post['title']
+				$cat_id = (int) NeoFrag()->db->insert('nf_articles_categories', [
+					'name' => $post['name']
 				]);
+
+				foreach (['fr', 'en'] as $lang)
+				{
+					NeoFrag()->db->insert('nf_articles_categories_lang', [
+						'category_id' => $cat_id,
+						'lang'        => $lang,
+						'title'       => $post['title']
+					]);
+				}
+
+				NeoFrag()->db->commit();
+
+				$enregistree = TRUE;
+			}
+			catch (Erreur_SQL)
+			{
+				// Déjà au journal ; l'écran le dit plus bas.
+				NeoFrag()->db->rollback();
+			}
+			catch (\Throwable $e)
+			{
+				NeoFrag()->db->rollback();
+				throw $e;
 			}
 
-			notify($this->lang('Catégorie créée.'));
-			redirect('admin/articles/categories');
+			if ($enregistree)
+			{
+				notify($this->lang('Catégorie créée.'));
+				redirect('admin/articles/categories');
+			}
+
+			$this->form()->error($this->lang('L’enregistrement a échoué. Vérifie la longueur des textes, puis réessaie.'), 'title');
 		}
 
 		return $this->admin_card('fas fa-folder-plus', $this->lang('Nouvelle catégorie'), $this->form()->display());
@@ -463,15 +511,40 @@ class Admin extends Controller_Module
 
 		if ($this->form()->is_valid($post))
 		{
-			NeoFrag()->db	->where('category_id', $category['category_id'])
-							->update('nf_articles_categories', ['name' => $post['name']]);
+			$enregistree = FALSE;
+			NeoFrag()->db->transaction();
 
-			NeoFrag()->db->ecrire_lang('nf_articles_categories_lang',
-				['category_id' => $category['category_id'], 'lang' => $this->config->lang->info()->name],
-				['title' => $post['title']]);
+			try
+			{
+				NeoFrag()->db	->where('category_id', $category['category_id'])
+								->update('nf_articles_categories', ['name' => $post['name']]);
 
-			notify($this->lang('Catégorie modifiée.'));
-			redirect('admin/articles/categories');
+				NeoFrag()->db->ecrire_lang('nf_articles_categories_lang',
+					['category_id' => $category['category_id'], 'lang' => $this->config->lang->info()->name],
+					['title' => $post['title']]);
+
+				NeoFrag()->db->commit();
+
+				$enregistree = TRUE;
+			}
+			catch (Erreur_SQL)
+			{
+				// Déjà au journal ; l'écran le dit plus bas.
+				NeoFrag()->db->rollback();
+			}
+			catch (\Throwable $e)
+			{
+				NeoFrag()->db->rollback();
+				throw $e;
+			}
+
+			if ($enregistree)
+			{
+				notify($this->lang('Catégorie modifiée.'));
+				redirect('admin/articles/categories');
+			}
+
+			$this->form()->error($this->lang('L’enregistrement a échoué. Vérifie la longueur des textes, puis réessaie.'), 'title');
 		}
 
 		return $this->admin_card('fas fa-folder-open', $this->lang('Éditer la catégorie : %s', $category['title']), $this->form()->display());
@@ -539,9 +612,10 @@ class Admin extends Controller_Module
 	{
 		$this->check_csrf('admin/articles/series');
 
-		$this->_modele()->delete_series((int) $serie['series_id']);
+		$this->_modele()->delete_series((int) $serie['series_id'])
+			? notify($this->lang('Série supprimée.'))
+			: notify($this->lang('La suppression a échoué. Réessaie dans un instant.'), 'danger');
 
-		notify($this->lang('Série supprimée.'));
 		redirect('admin/articles/series');
 	}
 
@@ -562,10 +636,13 @@ class Admin extends Controller_Module
 
 		if ($this->form()->is_valid($post))
 		{
-			$this->_modele()->save_series($serie ? (int) $serie['series_id'] : NULL, $this->config->lang->info()->name, trim((string) $post['title']), trim((string) ($post['description'] ?? '')));
+			if ($this->_modele()->save_series($serie ? (int) $serie['series_id'] : NULL, $this->config->lang->info()->name, trim((string) $post['title']), trim((string) ($post['description'] ?? ''))) !== NULL)
+			{
+				notify($serie ? $this->lang('Série modifiée.') : $this->lang('Série créée.'));
+				redirect('admin/articles/series');
+			}
 
-			notify($serie ? $this->lang('Série modifiée.') : $this->lang('Série créée.'));
-			redirect('admin/articles/series');
+			$this->form()->error($this->lang('L’enregistrement a échoué. Vérifie la longueur des textes, puis réessaie.'), 'title');
 		}
 
 		return $this->admin_card('fas fa-layer-group', $titre, $this->form()->display());
@@ -600,12 +677,30 @@ class Admin extends Controller_Module
 			redirect('admin/articles/categories');
 		}
 
-		NeoFrag()->db	->where('category_id', $category['category_id'])
-						->delete('nf_articles_categories');
-		NeoFrag()->db	->where('category_id', $category['category_id'])
-						->delete('nf_articles_categories_lang');
+		$supprimee = FALSE;
+		NeoFrag()->db->transaction();
 
-		notify($this->lang('Catégorie supprimée.'));
+		try
+		{
+			NeoFrag()->db	->where('category_id', $category['category_id'])
+							->delete('nf_articles_categories');
+			NeoFrag()->db	->where('category_id', $category['category_id'])
+							->delete('nf_articles_categories_lang');
+			NeoFrag()->db->commit();
+			$supprimee = TRUE;
+		}
+		catch (Erreur_SQL)
+		{
+			// Déjà au journal ; l'écran le dit plus bas.
+			NeoFrag()->db->rollback();
+		}
+		catch (\Throwable $e)
+		{
+			NeoFrag()->db->rollback();
+			throw $e;
+		}
+
+		notify($supprimee ? $this->lang('Catégorie supprimée.') : $this->lang('La suppression a échoué. Réessaie dans un instant.'), $supprimee ? 'success' : 'danger');
 		redirect('admin/articles/categories');
 	}
 }

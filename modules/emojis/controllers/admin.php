@@ -69,27 +69,24 @@ class Admin extends Controller_Module
 		{
 			$name = strtolower(trim($post['name']));
 
+			// Un refus rend le formulaire, et l'image reçue repart avec lui : une redirection la laissait sur le disque.
 			if (!preg_match('/^[a-z0-9_]+$/', $name))
 			{
-				notify($this->lang('Nom invalide : lettres minuscules, chiffres et _ uniquement.'), 'danger');
-				redirect('admin/emojis/add');
+				$this->form()->error($this->lang('Nom invalide : lettres minuscules, chiffres et _ uniquement.'), 'name');
 			}
-
-			if (empty($post['image']))
+			else if (empty($post['image']))
 			{
-				notify($this->lang('Image requise.'), 'danger');
-				redirect('admin/emojis/add');
+				$this->form()->error($this->lang('Image requise.'), 'image');
 			}
-
-			if (NeoFrag()->db->from('nf_custom_emojis')->where('name', $name)->count())
+			else if (NeoFrag()->db->from('nf_custom_emojis')->where('name', $name)->count())
 			{
-				notify($this->lang('Un emoji porte déjà ce nom.'), 'danger');
-				redirect('admin/emojis/add');
+				$this->form()->error($this->lang('Un emoji porte déjà ce nom.'), 'name');
 			}
-
-			NeoFrag()->db->insert('nf_custom_emojis', ['name' => $name, 'image_id' => (int)$post['image']]);
-			notify($this->lang('Emoji ajouté.'));
-			redirect('admin/emojis');
+			else if ($this->_ensemble(fn () => $this->db->insert('nf_custom_emojis', ['name' => $name, 'image_id' => (int) $post['image']])))
+			{
+				notify($this->lang('Emoji ajouté.'));
+				redirect('admin/emojis');
+			}
 		}
 
 		return $this->admin_card('fas fa-plus', $this->lang('Nouvel emoji'), $this->form()->display());
@@ -99,13 +96,18 @@ class Admin extends Controller_Module
 	{
 		$this->check_csrf('admin/emojis');
 
-		if (!empty($e['image_id']))
+		if ($this->_ensemble(function() use ($e): void {
+			if (!empty($e['image_id']))
+			{
+				NeoFrag()->model2('file', (int) $e['image_id'])->delete();
+			}
+
+			$this->db->where('id', $e['id'])->delete('nf_custom_emojis');
+		}))
 		{
-			NeoFrag()->model2('file', (int)$e['image_id'])->delete();
+			notify($this->lang('Emoji supprimé.'));
 		}
 
-		NeoFrag()->db->where('id', $e['id'])->delete('nf_custom_emojis');
-		notify($this->lang('Emoji supprimé.'));
 		redirect('admin/emojis');
 	}
 }

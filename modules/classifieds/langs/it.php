@@ -91,4 +91,5 @@ return [
 	'1081fd0a' => 'Il tuo annuncio «%s»',
 	'4531af76' => '%s ti scrive a proposito del tuo annuncio «%s»:',
 	'b48fd435' => 'Il tuo messaggio non è stato trasmesso al venditore.',
+	'7f94752d' => 'Salvataggio non riuscito. Controlla la lunghezza dei testi, poi riprova.',
 ];

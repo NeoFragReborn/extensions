@@ -91,4 +91,5 @@ return [
 	'1081fd0a' => 'Tu anuncio «%s»',
 	'4531af76' => '%s te escribe sobre tu anuncio «%s»:',
 	'b48fd435' => 'Tu mensaje no se ha podido transmitir al vendedor.',
+	'7f94752d' => 'No se ha podido guardar. Comprueba la longitud de los textos y vuelve a intentarlo.',
 ];

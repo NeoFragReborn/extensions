@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace NF\Modules\Articles\Models;
 
+use NF\NeoFrag\Erreur_SQL;
 use NF\NeoFrag\Loadables\Model;
 
 class Articles extends Model
@@ -141,24 +142,50 @@ class Articles extends Model
 		return $article;
 	}
 
-	public function restore_article($article_id)
+	/** FALSE quand la base refuse : la corbeille le dit, au lieu de compter l'élément comme restauré. */
+	public function restore_article($article_id): bool
 	{
-		$this->db	->where('article_id', (int)$article_id)
-					->update('nf_articles', 'deleted_at = NULL, deleted_by = NULL');
+		return $this->db->where('article_id', (int)$article_id)
+						->update('nf_articles', 'deleted_at = NULL, deleted_by = NULL') !== NULL;
 	}
 
-	// Purge : suppression définitive (lignes + lang + commentaires associés).
-	public function purge_article($article_id)
+	// Purge : suppression définitive (image + lignes + lang + commentaires associés).
+	public function purge_article($article_id): bool
 	{
 		$article_id = (int)$article_id;
 
-		if ($comments = $this->module('comments'))
-		{
-			$comments->delete('articles', $article_id);
-		}
+		$this->db->transaction();
 
-		$this->db->where('article_id', $article_id)->delete('nf_articles');
-		$this->db->where('article_id', $article_id)->delete('nf_articles_lang');
+		try
+		{
+			if ($comments = $this->module('comments'))
+			{
+				$comments->delete('articles', $article_id);
+			}
+
+			if ($image_id = (int) $this->db->select('image_id')->from('nf_articles')->where('article_id', $article_id)->row())
+			{
+				NeoFrag()->model2('file', $image_id)->delete();
+			}
+
+			$this->db->where('article_id', $article_id)->delete('nf_articles');
+			$this->db->where('article_id', $article_id)->delete('nf_articles_lang');
+
+			$this->db->commit();
+
+			return TRUE;
+		}
+		catch (Erreur_SQL)
+		{
+			$this->db->rollback();
+
+			return FALSE;
+		}
+		catch (\Throwable $e)
+		{
+			$this->db->rollback();
+			throw $e;
+		}
 	}
 
 	/**
@@ -202,25 +229,66 @@ class Articles extends Model
 		return $series;
 	}
 
-	/** Enregistre une série (création si $series_id est NULL) : son titre et sa présentation dans $lang. */
-	public function save_series(?int $series_id, string $lang, string $title, string $description): int
+	/**
+	 * Enregistre une série (création si $series_id est NULL) : son titre et sa présentation dans $lang. Rend son numéro, ou
+	 * NULL si la base refuse : le texte se remplaçait en deux temps, et un refus au second l'effaçait.
+	 */
+	public function save_series(?int $series_id, string $lang, string $title, string $description): ?int
 	{
-		if ($series_id === NULL)
+		$this->db->transaction();
+
+		try
 		{
-			$series_id = (int) $this->db->insert('nf_articles_series', ['series_id' => NULL]);
+			if ($series_id === NULL)
+			{
+				$series_id = (int) $this->db->insert('nf_articles_series', ['series_id' => NULL]);
+			}
+
+			$this->db->where('series_id', $series_id)->where('lang', $lang)->delete('nf_articles_series_lang');
+			$this->db->insert('nf_articles_series_lang', ['series_id' => $series_id, 'lang' => $lang, 'title' => $title, 'description' => $description]);
+
+			$this->db->commit();
+
+			return $series_id;
 		}
+		catch (Erreur_SQL)
+		{
+			$this->db->rollback();
 
-		$this->db->where('series_id', $series_id)->where('lang', $lang)->delete('nf_articles_series_lang');
-		$this->db->insert('nf_articles_series_lang', ['series_id' => $series_id, 'lang' => $lang, 'title' => $title, 'description' => $description]);
-
-		return $series_id;
+			return NULL;
+		}
+		catch (\Throwable $e)
+		{
+			$this->db->rollback();
+			throw $e;
+		}
 	}
 
 	/** Supprime une série : ses billets restent, ils n'en font simplement plus partie. */
-	public function delete_series(int $series_id): void
+	public function delete_series(int $series_id): bool
 	{
-		$this->db->where('series_id', $series_id)->update('nf_articles', ['series_id' => NULL, 'series_order' => 0]);
-		$this->db->where('series_id', $series_id)->delete('nf_articles_series');
+		$this->db->transaction();
+
+		try
+		{
+			$this->db->where('series_id', $series_id)->update('nf_articles', ['series_id' => NULL, 'series_order' => 0]);
+			$this->db->where('series_id', $series_id)->delete('nf_articles_series');
+
+			$this->db->commit();
+
+			return TRUE;
+		}
+		catch (Erreur_SQL)
+		{
+			$this->db->rollback();
+
+			return FALSE;
+		}
+		catch (\Throwable $e)
+		{
+			$this->db->rollback();
+			throw $e;
+		}
 	}
 
 	public function get_categories()

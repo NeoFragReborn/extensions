@@ -59,6 +59,15 @@ class Shop extends Module
 		];
 	}
 
+	/**
+	 * Ce groupe existe-t-il, et peut-on y faire entrer un membre ? Les groupes automatiques (administrateurs, membres,
+	 * visiteurs, ceux d'un module) se calculent : y inscrire quelqu'un ne lui donnerait rien.
+	 */
+	public function groupe_vendable(int $group_id): bool
+	{
+		return $group_id > 0 && !$this->db->from('nf_groups')->where('group_id', $group_id)->where('auto', '0')->empty();
+	}
+
 	/** Items actifs du catalogue (tableaux associatifs). */
 	public function items()
 	{

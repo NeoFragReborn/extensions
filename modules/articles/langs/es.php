@@ -151,4 +151,6 @@ return [
 	'c1e70843' => 'Parte %d de %d',
 	'25537dc4' => 'Todas sus entradas',
 	'2bce194d' => 'Una entrada en una categoría que sigo',
+	'7f94752d' => 'No se ha podido guardar. Comprueba la longitud de los textos y vuelve a intentarlo.',
+	'ed54616d' => 'No se ha podido eliminar. Vuelve a intentarlo en un momento.',
 ];

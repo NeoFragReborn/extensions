@@ -4,6 +4,8 @@
 (function() {
 	'use strict';
 
+	var impossible = '<?php echo addslashes($this->lang('Achat impossible.')) ?>';
+
 	function buy(btn) {
 		if (btn.disabled) return;
 		var url = btn.getAttribute('data-buy-url');
@@ -31,7 +33,7 @@
 			} else {
 				btn.disabled = false;
 				btn.innerHTML = original;
-				var msg = '<?php echo addslashes($this->lang('Achat impossible.')) ?>';
+				var msg = impossible;
 				if (d) {
 					if (d.error === 'insufficient') msg = '<?php echo addslashes($this->lang('Points insuffisants.')) ?>';
 					else if (d.error === 'owned') msg = '<?php echo addslashes($this->lang('Tu possèdes déjà cet item.')) ?>';
@@ -43,8 +45,10 @@
 			}
 		})
 		.catch(function() {
+			// Réponse illisible ou réseau coupé : le bouton revenait sans un mot.
 			btn.disabled = false;
 			btn.innerHTML = original;
+			window.alert(impossible);
 		});
 	}
 

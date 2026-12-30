@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace NF\Modules\Surveys\Controllers;
+use NF\NeoFrag\Erreur_SQL;
 use NF\NeoFrag\Loadables\Controllers\Module as Controller_Module;
 
 class Admin extends Controller_Module
@@ -96,10 +97,28 @@ class Admin extends Controller_Module
 	{
 		$this->check_csrf('admin/surveys');
 
-		NeoFrag()->db->where('id', $s['id'])->delete('nf_surveys');
-		NeoFrag()->db->where('survey_id', $s['id'])->delete('nf_surveys_options');
-		NeoFrag()->db->where('survey_id', $s['id'])->delete('nf_surveys_votes');
-		notify($this->lang('Sondage supprimé.'));
+		$supprime = FALSE;
+		NeoFrag()->db->transaction();
+
+		try
+		{
+			NeoFrag()->db->where('id', $s['id'])->delete('nf_surveys');
+			NeoFrag()->db->where('survey_id', $s['id'])->delete('nf_surveys_options');
+			NeoFrag()->db->where('survey_id', $s['id'])->delete('nf_surveys_votes');
+			NeoFrag()->db->commit();
+			$supprime = TRUE;
+		}
+		catch (Erreur_SQL)
+		{
+			NeoFrag()->db->rollback();
+		}
+		catch (\Throwable $e)
+		{
+			NeoFrag()->db->rollback();
+			throw $e;
+		}
+
+		notify($supprime ? $this->lang('Sondage supprimé.') : $this->lang('La suppression a échoué. Réessaie dans un instant.'), $supprime ? 'success' : 'danger');
 		redirect('admin/surveys');
 	}
 
@@ -161,24 +180,6 @@ class Admin extends Controller_Module
 				'published'       => in_array('1', $post['published'] ?? []) ? 1 : 0
 			];
 
-			if ($is_new)
-			{
-				$data['user_id'] = $this->user->id;
-				$survey_id = (int) NeoFrag()->db->insert('nf_surveys', $data);
-			}
-			else
-			{
-				$survey_id = (int)$s['id'];
-				NeoFrag()->db->where('id', $survey_id)->update('nf_surveys', $data);
-			}
-
-			// `ecrire_lang` CRÉE la ligne quand elle manque : un `update` sur une traduction qui
-			// n'existe pas encore n'écrirait rien, et sans un mot (leçon de m30).
-			NeoFrag()->db->ecrire_lang('nf_surveys_lang', ['survey_id' => $survey_id, 'lang' => $langue], [
-				'title'       => $post['title'],
-				'description' => $post['description'] ?? ''
-			]);
-
 			$lignes = [];
 
 			foreach (preg_split('/\r?\n/', trim((string) $post['options'])) ?: [] as $ligne)
@@ -189,14 +190,56 @@ class Admin extends Controller_Module
 				}
 			}
 
-			$retirees = $this->_poser_reponses($survey_id, $existing_options, $lignes, $langue);
+			$retirees = NULL;
 
-			notify($is_new
-				? $this->lang('Sondage créé.')
-				: ($retirees
-					? $this->lang('Sondage modifié. %d réponse retirée, et ses votes avec.|Sondage modifié. %d réponses retirées, et leurs votes avec.', $retirees, $retirees)
-					: $this->lang('Sondage modifié. Les votes sont conservés.')));
-			redirect('admin/surveys');
+			// Le sondage, son texte et ses réponses ensemble : un refus au milieu laissait un sondage sans réponse, ou
+			// des votes effacés pour rien (audit du 2026-12-29).
+			NeoFrag()->db->transaction();
+
+			try
+			{
+				if ($is_new)
+				{
+					$data['user_id'] = $this->user->id;
+					$survey_id = (int) NeoFrag()->db->insert('nf_surveys', $data);
+				}
+				else
+				{
+					$survey_id = (int)$s['id'];
+					NeoFrag()->db->where('id', $survey_id)->update('nf_surveys', $data);
+				}
+
+				// `ecrire_lang` CRÉE la ligne quand elle manque : un `update` sur une traduction qui
+				// n'existe pas encore n'écrirait rien, et sans un mot (leçon de m30).
+				NeoFrag()->db->ecrire_lang('nf_surveys_lang', ['survey_id' => $survey_id, 'lang' => $langue], [
+					'title'       => $post['title'],
+					'description' => $post['description'] ?? ''
+				]);
+
+				$retirees = $this->_poser_reponses($survey_id, $existing_options, $lignes, $langue);
+				NeoFrag()->db->commit();
+			}
+			catch (Erreur_SQL)
+			{
+				NeoFrag()->db->rollback();
+				$retirees = NULL;
+				$this->form()->error($this->lang('L’enregistrement a échoué. Vérifie la longueur des textes, puis réessaie.'), 'title');
+			}
+			catch (\Throwable $e)
+			{
+				NeoFrag()->db->rollback();
+				throw $e;
+			}
+
+			if ($retirees !== NULL)
+			{
+				notify($is_new
+					? $this->lang('Sondage créé.')
+					: ($retirees
+						? $this->lang('Sondage modifié. %d réponse retirée, et ses votes avec.|Sondage modifié. %d réponses retirées, et leurs votes avec.', $retirees, $retirees)
+						: $this->lang('Sondage modifié. Les votes sont conservés.')));
+				redirect('admin/surveys');
+			}
 		}
 
 		return $this->admin_card('fas fa-poll', $is_new ? $this->lang('Nouveau sondage') : $this->lang('Éditer le sondage'), $this->form()->display());

@@ -46,4 +46,9 @@ return [
 	'5a7a9517' => 'Produto físico (merch)',
 	'e0c070fd' => 'A página expirou: recarrega-a e tenta novamente.',
 	'48cead6e' => 'Escrito para %s. Muda a língua da administração para traduzir este artigo; as outras línguas mantêm o seu texto.',
+	'f67594bb' => 'Este grupo não existe: escreve o identificador de um grupo criado no site.',
+	'fa73f145' => 'Escreve um número de dias, 1 ou mais.',
+	'b28a46f4' => 'Item modificado',
+	'5b798de4' => 'Item criado',
+	'7f94752d' => 'Não foi possível guardar. Verifica o comprimento dos textos e tenta de novo.',
 ];

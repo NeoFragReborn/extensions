@@ -10,6 +10,7 @@ declare(strict_types=1);
 
 namespace NF\Modules\Shop\Controllers;
 
+use NF\NeoFrag\Erreur_SQL;
 use NF\NeoFrag\Loadables\Controllers\Module as Controller_Module;
 
 class Ajax extends Controller_Module
@@ -59,42 +60,28 @@ class Ajax extends Controller_Module
 		 * tous les deux — deux objets pour un solde qui n'en payait qu'un, un stock qui ne descendait
 		 * que d'une unité, un objet « unique » acheté deux fois.
 		 */
+		$refus = NULL;
+
 		$this->db->transaction();
 
 		try
 		{
-			// 1. Le débit, vérifié et fait par la même requête (Gamification::spend_points). La ligne de
-			//    points du membre reste verrouillée jusqu'à la fin : ses achats simultanés passent l'un
-			//    après l'autre. Un objet gratuit ne débite rien.
-			if ($prix > 0 && !$gam->spend_points($user_id, $prix, $this->lang('Achat boutique : %s', $item['title'])))
+			$refus = $this->_acheter($user_id, $item, $prix, $gam);
+
+			if ($refus === NULL)
+			{
+				$this->db->commit();
+			}
+			else
 			{
 				$this->db->rollback();
-				$this->_refus('insufficient', ['balance' => $gam->get_points($user_id)]);
 			}
-
-			// 2. Déjà possédé ? Lu APRÈS le verrou : un second achat simultané voit le premier.
-			if (!empty($item['unique_per_user']) && !$this->db->from('nf_shop_purchases')->where('user_id', $user_id)->where('item_id', $id)->empty())
-			{
-				$this->db->rollback();
-				$this->_refus('owned');
-			}
-
-			// 3. Le stock, s'il est compté (-1 = illimité) : décrémenté par la base, jamais sous zéro.
-			if ((int)$item['stock'] >= 0 && !$this->db->where('id', $id)->where('stock >', 0)->update('nf_shop_items', 'stock = stock - 1'))
-			{
-				$this->db->rollback();
-				$this->_refus('stock');
-			}
-
-			$this->db->insert('nf_shop_purchases', [
-				'user_id'    => $user_id,
-				'item_id'    => $id,
-				'price_paid' => $prix
-			]);
-
-			$this->_apply_effect($user_id, $item, $gam);
-
-			$this->db->commit();
+		}
+		catch (Erreur_SQL)
+		{
+			// Déjà au journal. Rien n'est débité, et le membre le lit : la page 500 laissait le bouton revenir sans un mot.
+			$this->db->rollback();
+			$refus = 'erreur';
 		}
 		catch (\Throwable $e)
 		{
@@ -102,8 +89,95 @@ class Ajax extends Controller_Module
 			throw $e;
 		}
 
+		if ($refus !== NULL)
+		{
+			$this->_refus($refus, $refus === 'insufficient' ? ['balance' => $gam->get_points($user_id)] : []);
+		}
+
 		echo json_encode(['ok' => TRUE, 'balance' => $gam->get_points($user_id)]);
 		exit;
+	}
+
+	/**
+	 * L'achat, dans la transaction de _buy(). Rend la raison du refus, ou NULL quand tout est écrit : ni sortie ni
+	 * validation ici.
+	 *
+	 * @param array<string, mixed> $item
+	 */
+	private function _acheter(int $user_id, array $item, int $prix, \NF\Modules\Gamification\Gamification $gam): ?string
+	{
+		$id = (int)$item['id'];
+
+		// 1. Le membre, verrouillé jusqu'à la fin : ses achats simultanés passent l'un après l'autre, gratuits compris —
+		//    un objet gratuit ne débite rien, donc ne verrouillait rien, et s'obtenait dix fois (audit du 2026-12-29).
+		//    En PREMIÈRE requête : une lecture faite avant figerait une image où l'autre achat n'existe pas.
+		$this->db->select('id')->from('nf_user')->where('id', $user_id)->for_update()->row();
+
+		// 2. L'objet peut-il donner quelque chose ? Un grade disparu, ou déjà porté, se payait pour rien.
+		if (($refus = $this->_effet_impossible($user_id, $item)) !== NULL)
+		{
+			return $refus;
+		}
+
+		// 3. Le débit, vérifié et fait par la même requête (Gamification::spend_points). Un objet gratuit ne débite rien.
+		if ($prix > 0 && !$gam->spend_points($user_id, $prix, $this->lang('Achat boutique : %s', $item['title'])))
+		{
+			return 'insufficient';
+		}
+
+		// 4. Déjà possédé ? Lu APRÈS le verrou : un second achat simultané voit le premier.
+		if (!empty($item['unique_per_user']) && !$this->db->from('nf_shop_purchases')->where('user_id', $user_id)->where('item_id', $id)->empty())
+		{
+			return 'owned';
+		}
+
+		// 5. Le stock, s'il est compté (-1 = illimité) : décrémenté par la base, jamais sous zéro.
+		if ((int)$item['stock'] >= 0 && !$this->db->where('id', $id)->where('stock >', 0)->update('nf_shop_items', 'stock = stock - 1'))
+		{
+			return 'stock';
+		}
+
+		$this->db->insert('nf_shop_purchases', [
+			'user_id'    => $user_id,
+			'item_id'    => $id,
+			'price_paid' => $prix
+		]);
+
+		$this->_apply_effect($user_id, $item, $gam);
+
+		return NULL;
+	}
+
+	/**
+	 * Pourquoi l'objet ne donnerait rien à ce membre, ou NULL : son groupe ou son nombre de jours est mal saisi, le
+	 * groupe a été supprimé depuis (« unavailable »), le membre y est déjà (« owned »).
+	 *
+	 * @param array<string, mixed> $item
+	 */
+	private function _effet_impossible(int $user_id, array $item): ?string
+	{
+		if (!in_array($item['type'], ['group', 'vip'], TRUE))
+		{
+			return NULL;
+		}
+
+		$valeur = (int)$item['payload'];
+
+		if ($valeur <= 0 || ($item['type'] === 'group' && !$this->boutique()->groupe_vendable($valeur)))
+		{
+			return 'unavailable';
+		}
+
+		return $item['type'] === 'group' && !$this->db->from('nf_users_groups')->where('user_id', $user_id)->where('group_id', $valeur)->empty() ? 'owned' : NULL;
+	}
+
+	/** Le module, sous son vrai type : `module()` le rend comme un `Module` quelconque. */
+	private function boutique(): \NF\Modules\Shop\Shop
+	{
+		/** @var \NF\Modules\Shop\Shop $shop */
+		$shop = $this->module('shop');
+
+		return $shop;
 	}
 
 	/**
@@ -117,31 +191,29 @@ class Ajax extends Controller_Module
 		exit;
 	}
 
-	/** Applique l'effet de l'item acheté. Grade (groupe) + VIP câblés ; autres = possession enregistrée. */
+	/** Applique l'effet de l'item acheté, jugé possible par _effet_impossible(). Grade (groupe) + VIP câblés ; autres = possession enregistrée. */
 	private function _apply_effect($user_id, $item, $gam)
 	{
-		if ($item['type'] === 'group' && ($group_id = (int)$item['payload']))
+		if ($item['type'] === 'group')
 		{
-			if ($this->db->from('nf_users_groups')->where('user_id', $user_id)->where('group_id', $group_id)->empty())
+			$this->db->insert('nf_users_groups', [
+				'user_id'  => $user_id,
+				'group_id' => (int)$item['payload']
+			]);
+
+			// Le fil d'événements de l'API : le membre a gagné un groupe. Écrit avec l'achat ; ceux qui écoutent
+			// l'événement ne sont prévenus qu'une fois l'achat validé.
+			// couplage(api): facultatif — sans le module api, `Module::__load` rend NULL et rien n'est inscrit.
+			if (($api = \NF\NeoFrag\Addons\Module::__load(\NeoFrag(), ['api'])) instanceof \NF\Modules\Api\Api)
 			{
-				$this->db->insert('nf_users_groups', [
-					'user_id'  => $user_id,
-					'group_id' => $group_id
-				]);
-
-				// Le fil d'événements de l'API : le membre a gagné un groupe.
-				// couplage(api): facultatif — sans le module api, `Module::__load` rend NULL et rien n'est inscrit.
-				$this->events->fire('user.groups.changed', ['user_id' => (int) $user_id]);
-
-				if (($api = \NF\NeoFrag\Addons\Module::__load(\NeoFrag(), ['api'])) instanceof \NF\Modules\Api\Api)
-				{
-					$api->consigner('user.groups.changed', ['user_id' => (int) $user_id]);
-				}
+				$api->consigner('user.groups.changed', ['user_id' => (int) $user_id]);
 			}
+
+			$this->db->apres_validation(fn () => $this->events->fire('user.groups.changed', ['user_id' => (int) $user_id]));
 		}
-		else if ($item['type'] === 'vip' && ($days = (int)$item['payload']))
+		else if ($item['type'] === 'vip')
 		{
-			$gam->grant_vip($user_id, $days, 'shop');
+			$gam->grant_vip($user_id, (int)$item['payload'], 'shop');
 		}
 
 		// 'cosmetic'/'perk'/'merch' → possession enregistrée (consommée par les fonctionnalités

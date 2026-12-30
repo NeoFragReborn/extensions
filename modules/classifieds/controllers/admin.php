@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace NF\Modules\Classifieds\Controllers;
+use NF\NeoFrag\Erreur_SQL;
 use NF\NeoFrag\Loadables\Controllers\Module as Controller_Module;
 use NF\Modules\Classifieds\Classifieds;
 
@@ -167,16 +168,47 @@ class Admin extends Controller_Module
 		{
 			$data = ['sort_order' => (int)$post['sort_order']];
 
-			if ($is_new) $id = (int) NeoFrag()->db->insert('nf_classifieds_categories', $data);
-			else         NeoFrag()->db->where('id', $id = (int) $c['id'])->update('nf_classifieds_categories', $data);
+			$enregistree = FALSE;
+			NeoFrag()->db->transaction();
 
-			// `ecrire_lang` CRÉE la ligne quand elle manque (leçon de m30).
-			NeoFrag()->db->ecrire_lang('nf_classifieds_categories_lang',
-				['category_id' => $id, 'lang' => (string) $this->config->lang->info()->name],
-				['title' => $post['title']]);
+			try
+			{
+				if ($is_new)
+				{
+					$id = (int) NeoFrag()->db->insert('nf_classifieds_categories', $data);
+				}
+				else
+				{
+					NeoFrag()->db->where('id', $id = (int) $c['id'])->update('nf_classifieds_categories', $data);
+				}
 
-			notify($is_new ? $this->lang('Catégorie créée.') : $this->lang('Catégorie modifiée.'));
-			redirect('admin/classifieds');
+				// `ecrire_lang` CRÉE la ligne quand elle manque (leçon de m30).
+				NeoFrag()->db->ecrire_lang('nf_classifieds_categories_lang',
+					['category_id' => $id, 'lang' => (string) $this->config->lang->info()->name],
+					['title' => $post['title']]);
+
+				NeoFrag()->db->commit();
+
+				$enregistree = TRUE;
+			}
+			catch (Erreur_SQL)
+			{
+				// Déjà au journal ; l'écran le dit plus bas.
+				NeoFrag()->db->rollback();
+			}
+			catch (\Throwable $e)
+			{
+				NeoFrag()->db->rollback();
+				throw $e;
+			}
+
+			if ($enregistree)
+			{
+				notify($is_new ? $this->lang('Catégorie créée.') : $this->lang('Catégorie modifiée.'));
+				redirect('admin/classifieds');
+			}
+
+			$this->form()->error($this->lang('L’enregistrement a échoué. Vérifie la longueur des textes, puis réessaie.'), 'title');
 		}
 
 		return $this->admin_card($is_new ? 'fas fa-folder-plus' : 'fas fa-folder-open', $is_new ? $this->lang('Nouvelle catégorie') : $this->lang('Éditer catégorie : %s', $c['title_lu'] ?? $c['title']), $this->form()->display());

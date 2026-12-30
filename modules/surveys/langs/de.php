@@ -77,4 +77,7 @@ return [
 	'960775de' => 'Umfrage geändert. %d Antwort entfernt, samt ihren Stimmen.|Umfrage geändert. %d Antworten entfernt, samt ihren Stimmen.',
 	'31e39bcc' => 'Umfrage geändert. Die Stimmen bleiben erhalten.',
 	'2d888ebf' => 'Melde dich an, um abzustimmen.',
+	'ed54616d' => 'Das Löschen ist fehlgeschlagen. Versuche es gleich noch einmal.',
+	'7f94752d' => 'Das Speichern ist fehlgeschlagen. Prüfe die Länge der Texte und versuche es noch einmal.',
+	'd9846942' => 'Deine Stimme konnte nicht gespeichert werden. Versuche es gleich noch einmal.',
 ];

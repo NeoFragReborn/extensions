@@ -151,4 +151,6 @@ return [
 	'c1e70843' => 'Part %d of %d',
 	'25537dc4' => 'All their posts',
 	'2bce194d' => 'A post in a category I follow',
+	'7f94752d' => 'Saving failed. Check the length of your texts, then try again.',
+	'ed54616d' => 'Deletion failed. Try again in a moment.',
 ];
