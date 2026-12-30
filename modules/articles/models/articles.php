@@ -27,7 +27,74 @@ class Articles extends Model
 		];
 	}
 
-	public function get_articles($filter = '', $filter_data = '')
+	/** Les billets, du plus récent au plus ancien. Sans `$contenu`, leur texte entier n'est pas lu. */
+	public function get_articles($filter = '', $filter_data = '', bool $contenu = TRUE)
+	{
+		$this->_visibles($filter, $filter_data);
+
+		return $this->db	->select('a.*', 'al.title', 'al.excerpt', $contenu ? 'al.content' : '"" as content', 'al.tags',
+									'IFNULL(a.image_id, c.image_id) as image',
+									'c.icon_id as category_icon', 'c.name as category_name', 'cl.title as category_title',
+									'u.id as user_id', 'u.username', 'up.avatar', 'up.sex')
+							->get();
+	}
+
+	/** @var array<string, list<array<string, mixed>>> Les sommaires déjà lus pendant cette requête. */
+	static private array $_sommaires = [];
+
+	/**
+	 * Ce qu'il faut savoir de TOUS les billets visibles pour compter, classer et relier — catégories, tags, archives, les plus
+	 * lus, le précédent et le suivant —, sans leur texte, une fois par page : chaque lecture d'un billet, et chaque widget du
+	 * Blog, relisait tous les billets avec leur contenu (audit du 2026-12-29). Le contenu se lit ensuite, pour ceux que la page
+	 * montre (get_billets()).
+	 *
+	 * @return list<array<string, mixed>>
+	 */
+	public function get_sommaire($filter = '', $filter_data = ''): array
+	{
+		$cle = implode('|', [$this->config->lang->info()->name, (int) $this->url->admin, $filter, $filter_data]);
+
+		if (!isset(self::$_sommaires[$cle]))
+		{
+			$this->_visibles($filter, $filter_data);
+
+			self::$_sommaires[$cle] = array_values((array) $this->db	->select('a.article_id', 'a.category_id', 'a.user_id', 'a.date', 'a.views', 'a.featured', 'a.series_order', 'al.title', 'al.tags',
+																				'IFNULL(a.image_id, c.image_id) as image', 'c.name as category_name', 'cl.title as category_title')
+																		->get());
+		}
+
+		return self::$_sommaires[$cle];
+	}
+
+	/**
+	 * Ces billets du sommaire, au complet, dans le même ordre.
+	 *
+	 * @param array<array<string, mixed>> $lignes des lignes de get_sommaire()
+	 * @return list<array<string, mixed>>
+	 */
+	public function get_billets(array $lignes, $filter = '', $filter_data = ''): array
+	{
+		$ids = array_map(static fn (array $b): int => (int) $b['article_id'], array_values($lignes));
+
+		if (!$ids)
+		{
+			return [];
+		}
+
+		$this->_visibles($filter, $filter_data);
+		$this->db->where('a.article_id', $ids);
+
+		$billets = array_column((array) $this->db	->select('a.*', 'al.title', 'al.excerpt', 'al.content', 'al.tags',
+															'IFNULL(a.image_id, c.image_id) as image',
+															'c.icon_id as category_icon', 'c.name as category_name', 'cl.title as category_title',
+															'u.id as user_id', 'u.username', 'up.avatar', 'up.sex')
+													->get(), NULL, 'article_id');
+
+		return array_values(array_filter(array_map(static fn (int $id) => $billets[$id] ?? NULL, $ids)));
+	}
+
+	/** Commence la requête : les billets que celui qui regarde peut voir, dans la langue affichée. */
+	private function _visibles($filter, $filter_data): void
 	{
 		/*
 		 * La langue d'une LISTE est celle qu'on demande — sauf pour la page d'une catégorie, qui
@@ -39,17 +106,13 @@ class Articles extends Model
 			? $this->langue_du_contenu('nf_articles_categories_lang', 'category_id', $filter_data)
 			: $this->config->lang->info()->name;
 
-		$this->db	->select('a.*', 'al.title', 'al.excerpt', 'al.content', 'al.tags',
-							'IFNULL(a.image_id, c.image_id) as image',
-							'c.icon_id as category_icon', 'c.name as category_name', 'cl.title as category_title',
-							'u.id as user_id', 'u.username', 'up.avatar', 'up.sex')
-					->from('nf_articles a')
+		$this->db	->from('nf_articles a')
 					->join('nf_articles_categories c',       'a.category_id = c.category_id')
 					->join_lang('nf_articles_categories_lang cl', 'category_id', 'c.category_id', $lang)
 					->join('nf_user u',                      'a.user_id     = u.id AND u.deleted = "0"')
 					->join('nf_user_profile up',             'up.id         = u.id')
 					->where('a.deleted_at', NULL)
-					->order_by('a.date DESC');
+					->order_by('a.date DESC', 'a.article_id DESC');
 
 		/*
 		 * Côté public, la liste est dans la langue DEMANDÉE : une billet écrit en allemand n'a rien à faire
@@ -97,8 +160,6 @@ class Articles extends Model
 			// Publication programmée : une date future masque l'article jusqu'à son heure.
 			$this->db->where('a.published', TRUE)->where('a.date <=', date('Y-m-d H:i:s'));
 		}
-
-		return $this->db->get();
 	}
 
 	public function get_article($article_id)

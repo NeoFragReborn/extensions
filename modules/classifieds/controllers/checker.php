@@ -5,12 +5,12 @@ use NF\NeoFrag\Loadables\Controllers\Module_Checker;
 
 class Checker extends Module_Checker
 {
-	public function index()
+	public function index($page = '')
 	{
-		return [$this->_categories(), $this->_ads()];
+		return [$this->_categories(), $this->_ads(0, $page)];
 	}
 
-	public function _category($id, $title)
+	public function _category($id, $title, $page = '')
 	{
 		$cat = NeoFrag()->db	->select('c.id', 'cl.title')
 								->from('nf_classifieds_categories c')
@@ -23,9 +23,9 @@ class Checker extends Module_Checker
 		}
 
 		// Le titre de l'adresse n'est pas le bon : 301 vers la bonne (elle répondait 200 à n'importe lequel).
-		nf_bon_titre((string) $title, (string) $cat['title'], 'classifieds/category/'.(int) $id);
+		nf_bon_titre((string) $title, (string) $cat['title'], 'classifieds/category/'.(int) $id, (string) $page);
 
-		return [$cat, $this->_categories(), $this->_ads((int)$id)];
+		return [$cat, $this->_categories(), $this->_ads((int)$id, $page)];
 	}
 
 	public function _new()
@@ -78,7 +78,8 @@ class Checker extends Module_Checker
 	public function _close($id, $title)
 	{
 		$this->error->unconnected();
-		$ad = NeoFrag()->db->select('id', 'title', 'user_id')->from('nf_classifieds')->where('id', $id)->row(FALSE);
+		// Publiée seulement : clôturer une annonce en attente ou refusée la montrait à tous sans qu'elle ait été validée.
+		$ad = NeoFrag()->db->select('id', 'title', 'user_id')->from('nf_classifieds')->where('id', $id)->where('status', 'published')->row(FALSE);
 		if (empty($ad) || (int)$ad['user_id'] !== (int)NeoFrag()->user->id)
 		{
 			return;
@@ -105,7 +106,9 @@ class Checker extends Module_Checker
 		{
 			return TRUE;
 		}
-		return NeoFrag()->user && (int)NeoFrag()->user->id === (int)$ad['user_id'];
+
+		// Un compte est exigé : un visiteur (0) passait pour l'auteur d'une annonce dont le compte a été supprimé.
+		return NeoFrag()->user() && (int)NeoFrag()->user->id === (int)$ad['user_id'] || NeoFrag()->access('classifieds', 'manage');
 	}
 
 	private function _categories()
@@ -133,10 +136,12 @@ class Checker extends Module_Checker
 		return $out;
 	}
 
-	private function _ads($category_id = 0)
+	private function _ads($category_id = 0, $page = '')
 	{
 		// Le nom d'une rubrique vit dans nf_classifieds_categories_lang depuis m32 : la meilleure traduction.
-		$db = NeoFrag()->db	->select('a.id', 'a.title', 'a.ad_type', 'a.price', 'a.image', 'a.views', 'cl.title AS cat_title', 'u.username AS author', 'u.id AS author_id', 'UNIX_TIMESTAMP(a.created_at) AS created_ts')
+		$sans_masques = NeoFrag()->moderation->condition_sans_masques('a.user_id');
+
+		$db = $this->db()	->select('a.id', 'a.title', 'a.ad_type', 'a.price', 'a.image', 'a.views', 'cl.title AS cat_title', 'u.username AS author', 'u.id AS author_id', 'UNIX_TIMESTAMP(a.created_at) AS created_ts')
 							->from('nf_classifieds a')
 							->join('nf_classifieds_categories c', 'a.category_id = c.id', 'LEFT')
 							->join_lang('nf_classifieds_categories_lang cl', 'category_id', 'c.id', NULL, 'LEFT')
@@ -148,11 +153,12 @@ class Checker extends Module_Checker
 			$db->where('a.category_id', $category_id);
 		}
 
-		if ($sans_masques = NeoFrag()->moderation->condition_sans_masques('a.user_id'))
+		if ($sans_masques)
 		{
 			$db->where($sans_masques);
 		}
 
-		return $db->order_by('a.created_at DESC')->limit(60)->get();
+		// Par pages : la liste s'arrêtait aux 60 plus récentes, sans le dire.
+		return $this->module->pagination->fix_items_per_page(24)->get_requete($db->order_by('a.created_at DESC', 'a.id DESC'), $page);
 	}
 }

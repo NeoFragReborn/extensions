@@ -64,6 +64,18 @@ class Ads extends Module
 		return FALSE;
 	}
 
+	/**
+	 * La campagne court-elle ? Ses dates se saisissent au JOUR : la fin compte jusqu'au soir (rangée à 00:00, elle arrêtait la
+	 * campagne au début de son dernier jour, 2026-12-30).
+	 *
+	 * @param array<string, mixed> $ad
+	 */
+	public static function en_cours(array $ad, int $maintenant): bool
+	{
+		return (empty($ad['starts_at']) || strtotime((string) $ad['starts_at']) <= $maintenant)
+			&& (empty($ad['ends_at']) || substr((string) $ad['ends_at'], 0, 10) >= date('Y-m-d', $maintenant));
+	}
+
 	/** Rend une publicité pour un emplacement (vide si membre sans-pub/VIP ou aucune pub). */
 	public function render($placement)
 	{
@@ -83,10 +95,7 @@ class Ads extends Module
 							->get(FALSE);
 
 		$now = time();
-		$ads = array_values(array_filter($ads, function($a) use ($now){
-			return (empty($a['starts_at']) || strtotime($a['starts_at']) <= $now)
-				&& (empty($a['ends_at'])   || strtotime($a['ends_at'])   >= $now);
-		}));
+		$ads = array_values(array_filter($ads, static fn (array $a): bool => self::en_cours($a, $now)));
 
 		if (!$ads)
 		{

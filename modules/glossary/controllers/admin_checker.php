@@ -5,8 +5,6 @@ use NF\NeoFrag\Loadables\Controllers\Module_Checker;
 
 class Admin_Checker extends Module_Checker
 {
-	const SEARCH_CAP = 500;
-
 	public function index($page = '')
 	{
 		// `LEFT` : une catégorie SANS terme doit rester dans la liste, la jointure ne servant qu'à
@@ -33,8 +31,7 @@ class Admin_Checker extends Module_Checker
 
 		if ($filtres['q'] !== '')
 		{
-			$comme = '%'.$filtres['q'].'%';
-			$db->where('t.term LIKE', $comme, 'OR', 't.definition LIKE', $comme, 'OR', 't.synonyms LIKE', $comme);
+			$db->where(...nf_recherche($filtres['q'], ['t.term', 't.definition', 't.synonyms']));
 		}
 		if ($filtres['category'])
 		{
@@ -49,7 +46,7 @@ class Admin_Checker extends Module_Checker
 			$db->where('t.published', 0);
 		}
 
-		$termes = $db->order_by('t.initial ASC, t.term ASC')->limit(self::SEARCH_CAP)->get();
+		$termes = $db->order_by('t.initial ASC, t.term ASC')->get();
 
 		$publies = 0;
 		foreach ($termes as $t) { if (!empty($t['published'])) $publies++; }

@@ -92,4 +92,5 @@ return [
 	'4531af76' => '%s ti scrive a proposito del tuo annuncio «%s»:',
 	'b48fd435' => 'Il tuo messaggio non è stato trasmesso al venditore.',
 	'7f94752d' => 'Salvataggio non riuscito. Controlla la lunghezza dei testi, poi riprova.',
+	'8163ab91' => 'Questo annuncio è chiuso. Se lo salvi, torna in approvazione: una volta approvato, sarà di nuovo pubblicato.',
 ];

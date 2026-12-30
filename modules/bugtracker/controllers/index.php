@@ -45,7 +45,7 @@ class Index extends Controller_Module
 					.'</tr>';
 			}
 		}
-		$body .= '</tbody></table></div>';
+		$body .= '</tbody></table></div>'.$this->module->pagination->get_pagination();
 
 		return $this->panel()->title($this->lang('Tickets'), 'fas fa-bug')->body($body);
 	}

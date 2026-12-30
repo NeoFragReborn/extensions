@@ -32,4 +32,7 @@ return [
 	'8fd9c7ef' => 'Guardar',
 	'4c55b8fc' => 'Escrito para %s. Muda a língua da administração para traduzir este anúncio; as outras línguas mantêm o seu texto.',
 	'78bd379b' => 'O formato HTML está desativado no site de demonstração: escolhe o formato Imagem.',
+	'7f94752d' => 'Não foi possível guardar. Verifica o comprimento dos textos e tenta de novo.',
+	'29207ce4' => 'Anúncio criado',
+	'cf827159' => 'Anúncio modificado',
 ];

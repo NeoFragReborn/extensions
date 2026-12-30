@@ -89,6 +89,10 @@ class Index extends Controller_Module
 		}
 		else
 		{
+			// Un signalement mène à la page où se trouve le message.
+			$page    = (int) $this->module->pagination->get_page();
+			$adresse = url('guestbook'.($page > 1 ? '/page/'.$page : ''));
+
 			foreach ($messages as $m)
 			{
 				$display_name = $m['user_id'] && $m['username']
@@ -101,12 +105,14 @@ class Index extends Controller_Module
 					.'<span>'.$display_name.'</span>'
 					.'<small class="text-muted">'.timetostr('j M Y H:i', $m['ts'])
 					// Signaler un message (2026-10-09 : le livre d'or n'avait pas de bouton).
-					.$this->moderation_signaler('guestbook', (int) $m['id'], url('guestbook'), $m['user_id'] ? (int) $m['user_id'] : NULL).'</small>'
+					.$this->moderation_signaler('guestbook', (int) $m['id'], $adresse, $m['user_id'] ? (int) $m['user_id'] : NULL).'</small>'
 					.'</div>'
 					.'<p class="mb-0">'.nl2br(nf_texte($m['message'])).'</p>'
 					.'</div>'
 					.'</div>';
 			}
+
+			$body .= $this->module->pagination->get_pagination();
 		}
 
 		return $this->panel()->title($this->lang('Livre d\'or'), 'far fa-comment-dots')->body($body);

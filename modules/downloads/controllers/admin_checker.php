@@ -5,8 +5,6 @@ use NF\NeoFrag\Loadables\Controllers\Module_Checker;
 
 class Admin_Checker extends Module_Checker
 {
-	const SEARCH_CAP = 500;
-
 	public function index($page = '')
 	{
 		/*
@@ -31,7 +29,7 @@ class Admin_Checker extends Module_Checker
 			'status'   => isset($_GET['status']) && in_array($_GET['status'], ['published', 'draft'], TRUE) ? $_GET['status'] : ''
 		];
 
-		$db = NeoFrag()->db	->select('f.*', 'fl.title', 'fl.description', 'cl.title AS cat_title')
+		$db = NeoFrag()->db	->select('f.id', 'f.file_type', 'f.file_size_bytes', 'f.version', 'f.downloads_count', 'f.published', 'f.created_at', 'fl.title', 'cl.title AS cat_title')
 							->from('nf_downloads f')
 							->join_lang('nf_downloads_lang fl', 'download_id', 'f.id', NULL, 'LEFT')
 							->join('nf_downloads_categories c', 'f.category_id = c.id')
@@ -39,8 +37,7 @@ class Admin_Checker extends Module_Checker
 
 		if ($filters['q'] !== '')
 		{
-			$like = '%'.$filters['q'].'%';
-			$db->where('fl.title LIKE', $like, 'OR', 'f.version LIKE', $like);
+			$db->where(...nf_recherche($filters['q'], ['fl.title', 'f.version']));
 		}
 		if ($filters['category'])
 		{
@@ -55,7 +52,7 @@ class Admin_Checker extends Module_Checker
 			$db->where('f.published', 0);
 		}
 
-		$files = $db->order_by('c.sort_order ASC, fl.title ASC')->limit(self::SEARCH_CAP)->get();
+		$files = $db->order_by('c.sort_order ASC, fl.title ASC')->get();
 
 		$pub = 0;
 		foreach ($files as $f) { if (!empty($f['published'])) $pub++; }

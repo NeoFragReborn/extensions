@@ -12,14 +12,14 @@ class Checker extends Module_Checker
 {
 	/*
 	 * Le Blog (2026-10-01). La liste, la barre latérale et le billet à la une se calculent
-	 * ensemble, à partir de la même liste des billets VISIBLES dans la langue affichée : un compteur ou
+	 * ensemble, à partir du même sommaire des billets VISIBLES dans la langue affichée : un compteur ou
 	 * une archive ne peut ainsi jamais annoncer un billet que la liste ne montre pas (brouillon,
 	 * programmé, à la corbeille, d'une autre langue).
 	 */
 
 	public function index($page = '')
 	{
-		$tous = $this->_modele()->get_articles();
+		$tous = $this->_modele()->get_sommaire();
 
 		// À la une : le plus récent marqué « à la une », sinon le plus récent tout court. Il ouvre la
 		// première page, et n'est pas répété dans la grille.
@@ -41,7 +41,7 @@ class Checker extends Module_Checker
 
 		return [
 			$donnees,
-			$this->_premiere_page($page) ? $une : NULL,
+			$une && $this->_premiere_page($page) ? ($this->_modele()->get_billets([$une])[0] ?? NULL) : NULL,
 			$this->_barre($tous),
 			$pagination,
 		];
@@ -67,21 +67,23 @@ class Checker extends Module_Checker
 	/** La page d'un auteur : ses billets visibles. Un auteur sans billet visible n'a pas de page. */
 	public function _auteur($user_id, $title, $page = '')
 	{
-		$articles = $this->_modele()->get_articles('user', (int) $user_id);
+		$articles = $this->_modele()->get_sommaire('user', (int) $user_id);
 
 		if (empty($articles))
 		{
 			return;
 		}
 
-		nf_bon_titre((string) $title, (string) $articles[0]['username'], 'articles/auteur/'.(int) $user_id, (string) $page);
+		$pseudo = (string) ($this->_modele()->get_billets([$articles[0]])[0]['username'] ?? '');
+
+		nf_bon_titre((string) $title, $pseudo, 'articles/auteur/'.(int) $user_id, (string) $page);
 
 		[$donnees, $pagination] = $this->_paginer($articles, $page);
 
 		return [
 			$donnees,
-			['user_id' => (int) $user_id, 'username' => (string) $articles[0]['username'], 'total' => count($articles)],
-			$this->_barre($this->_modele()->get_articles()),
+			['user_id' => (int) $user_id, 'username' => $pseudo, 'total' => count($articles)],
+			$this->_barre($this->_modele()->get_sommaire()),
 			$pagination,
 		];
 	}
@@ -98,7 +100,7 @@ class Checker extends Module_Checker
 		}
 
 		$cle      = sprintf('%04d-%02d', $annee, $mois);
-		$articles = $this->_modele()->get_articles('month', $cle);
+		$articles = $this->_modele()->get_sommaire('month', $cle);
 
 		if (empty($articles))
 		{
@@ -110,7 +112,7 @@ class Checker extends Module_Checker
 		return [
 			$donnees,
 			$cle,
-			$this->_barre($this->_modele()->get_articles()),
+			$this->_barre($this->_modele()->get_sommaire()),
 			$pagination,
 		];
 	}
@@ -133,9 +135,9 @@ class Checker extends Module_Checker
 	 *
 	 * @return array<int, array<string, mixed>>
 	 */
-	private function _parties(int $series_id): array
+	private function _parties(int $series_id, bool $contenu = TRUE): array
 	{
-		$parties = $this->_modele()->get_articles('series', $series_id);
+		$parties = $this->_modele()->get_articles('series', $series_id, $contenu);
 
 		usort($parties, static fn (array $a, array $b): int => [(int) $a['series_order'], (string) $a['date']] <=> [(int) $b['series_order'], (string) $b['date']]);
 
@@ -150,12 +152,12 @@ class Checker extends Module_Checker
 			return [];
 		}
 
-		return ['serie' => $serie, 'parties' => $this->_parties((int) $article['series_id'])];
+		return ['serie' => $serie, 'parties' => $this->_parties((int) $article['series_id'], FALSE)];
 	}
 
 	public function _category($category_id, $title, $page = '')
 	{
-		$articles = $this->_modele()->get_articles('category', $category_id);
+		$articles = $this->_modele()->get_sommaire('category', $category_id);
 
 		if (empty($articles))
 		{
@@ -164,45 +166,45 @@ class Checker extends Module_Checker
 
 		nf_bon_titre((string) $title, (string) $articles[0]['category_name'], 'articles/category/'.(int) $category_id, (string) $page);
 
-		[$donnees, $pagination] = $this->_paginer($articles, $page);
+		[$donnees, $pagination] = $this->_paginer($articles, $page, 'category', $category_id);
 
 		// Le titre de la catégorie dans la langue servie : la page prenait celui de l'adresse (« mises-a-jour »).
 		return [
 			$donnees,
 			$category_id,
 			(string) $articles[0]['category_title'],
-			$this->_barre($this->_modele()->get_articles()),
+			$this->_barre($this->_modele()->get_sommaire()),
 			$pagination,
 		];
 	}
 
 	public function _tag($tag, $page = '')
 	{
-		$articles = $this->_modele()->get_articles('tag', $tag);
+		$articles = $this->_modele()->get_sommaire('tag', $tag);
 
 		[$donnees, $pagination] = $this->_paginer($articles, $page);
 
 		return [
 			$donnees,
 			$tag,
-			$this->_barre($this->_modele()->get_articles()),
+			$this->_barre($this->_modele()->get_sommaire()),
 			$pagination,
 		];
 	}
 
 	/**
-	 * Une page de billets et sa pagination, dans cet ordre : la pagination se calcule sur la page
-	 * qu'on vient de découper.
+	 * Une page de billets, au complet, et sa pagination, dans cet ordre : la pagination se calcule sur la page
+	 * qu'on vient de découper. Une catégorie se sert dans SA langue, d'où le filtre.
 	 *
-	 * @param array<int, array<string, mixed>> $billets
+	 * @param array<int, array<string, mixed>> $sommaire
 	 * @return array{0: mixed, 1: string}
 	 */
-	private function _paginer(array $billets, $page): array
+	private function _paginer(array $sommaire, $page, string $filtre = '', $valeur = ''): array
 	{
 		$pages   = $this->module->pagination;
-		$donnees = $pages->fix_items_per_page($this->config->articles_per_page ?: 10)->get_data($billets, $page);
+		$donnees = $pages->fix_items_per_page($this->config->articles_per_page ?: 10)->get_data($sommaire, $page);
 
-		return [$donnees, (string) $pages->get_pagination()];
+		return [$this->_modele()->get_billets((array) $donnees, $filtre, $valeur), (string) $pages->get_pagination()];
 	}
 
 	private function _premiere_page($page): bool
@@ -256,7 +258,7 @@ class Checker extends Module_Checker
 	 */
 	private function _autour(array $article): array
 	{
-		$tous = $this->_modele()->get_articles();
+		$tous = $this->_modele()->get_sommaire();
 		$ids  = array_map(static fn (array $b): int => (int) $b['article_id'], $tous);
 		$rang = array_search((int) $article['article_id'], $ids, TRUE);
 
@@ -266,7 +268,7 @@ class Checker extends Module_Checker
 		{
 			foreach ($tous as $b)
 			{
-				if ((int) $b['article_id'] !== (int) $article['article_id'] && !in_array($b, $lies, TRUE))
+				if (count($lies) < 3 && (int) $b['article_id'] !== (int) $article['article_id'] && !in_array($b, $lies, TRUE))
 				{
 					$lies[] = $b;
 				}

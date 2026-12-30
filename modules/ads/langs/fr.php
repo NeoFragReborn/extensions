@@ -35,4 +35,7 @@ return [
 	'e060760c' => 'Annonce supprimée',
 	'4c55b8fc' => 'Écrit pour %s. Change la langue de l\'administration pour traduire cette annonce ; les autres langues gardent leur texte.',
 	'78bd379b' => 'Le format HTML est désactivé sur le site de démonstration : choisis le format Image.',
+	'7f94752d' => 'L’enregistrement a échoué. Vérifie la longueur des textes, puis réessaie.',
+	'29207ce4' => 'Annonce créée',
+	'cf827159' => 'Annonce modifiée',
 ];

@@ -6,17 +6,13 @@ use NF\Modules\Bugtracker\Bugtracker;
 
 class Admin extends Controller_Module
 {
-	public function index($tickets)
+	public function index($tickets, $compte = [])
 	{
 		$this->title($this->lang('Bugtracker'))->icon('fas fa-bug');
 
-		$open = $closed = $critical = 0;
-		foreach ($tickets as $t)
-		{
-			if (in_array($t['status'], ['resolved','closed','wont_fix'], TRUE)) $closed++;
-			else $open++;
-			if ($t['priority'] === 'critical' && $t['status'] === 'open') $critical++;
-		}
+		$open     = $compte['ouverts'] ?? 0;
+		$closed   = $compte['clos'] ?? 0;
+		$critical = $compte['critiques'] ?? 0;
 
 		if (empty($tickets)) {
 			$body = $this->admin_empty('fas fa-bug', $this->lang('Aucun ticket pour le moment.'));
@@ -24,7 +20,7 @@ class Admin extends Controller_Module
 			$body = '<div class="nf-card-grid">';
 			foreach ($tickets as $t) {
 				$slug = url_title($t['title']);
-				$is_closed = in_array($t['status'], ['resolved','closed','wont_fix'], TRUE);
+				$is_closed = in_array($t['status'], ['resolved', 'closed', 'wont_fix', 'duplicate'], TRUE);
 
 				$body .= '<div class="nf-content-card">';
 				$body .= '<div class="nf-content-card-head">';
@@ -44,7 +40,7 @@ class Admin extends Controller_Module
 				$body .= '</div>';
 				$body .= '</div>';
 			}
-			$body .= '</div>';
+			$body .= '</div>'.$this->module->pagination->get_pagination();
 		}
 
 		$subtitle = $open.' '.$this->lang('ouvert|ouverts', $open);

@@ -31,7 +31,7 @@ class Bugtracker extends Module
 			'version'     => '1.0',
 			'depends'     => ['neofrag' => '0.2.0'],
 			'routes'      => [
-				''                              => 'index',
+				'{page}'                        => 'index',
 				'new'                           => '_new',
 				'{id}/{url_title}'              => '_show',
 				'{id}/{url_title}/comment'      => '_comment',

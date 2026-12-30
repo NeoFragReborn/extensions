@@ -5,8 +5,6 @@ use NF\NeoFrag\Loadables\Controllers\Module_Checker;
 
 class Admin_Checker extends Module_Checker
 {
-	const SEARCH_CAP = 500;
-
 	public function index($page = '')
 	{
 		$filters = [
@@ -18,7 +16,7 @@ class Admin_Checker extends Module_Checker
 		 * La LISTE montre la meilleure traduction (`join_lang`), jamais le vide ; l'écran d'ÉDITION
 		 * ouvre la langue où l'on travaille, et elle seule (m32, 2026-10-15).
 		 */
-		$db = NeoFrag()->db	->select('s.*', 'sl.title', 'sl.description', 'COUNT(v.id) AS total_votes', 'COUNT(DISTINCT o.id) AS nb_options')
+		$db = NeoFrag()->db	->select('s.*', 'sl.title', 'sl.description', 'COUNT(DISTINCT v.id) AS total_votes', 'COUNT(DISTINCT o.id) AS nb_options')
 							->from('nf_surveys s')
 							->join_lang('nf_surveys_lang sl', 'survey_id', 's.id', NULL, 'LEFT')
 							->join('nf_surveys_votes v', 's.id = v.survey_id', 'LEFT')
@@ -26,11 +24,10 @@ class Admin_Checker extends Module_Checker
 
 		if ($filters['q'] !== '')
 		{
-			$like = '%'.$filters['q'].'%';
-			$db->where('sl.title LIKE', $like, 'OR', 'sl.description LIKE', $like);
+			$db->where(...nf_recherche($filters['q'], ['sl.title', 'sl.description']));
 		}
 
-		$surveys = $db->group_by('s.id')->order_by('s.created_at DESC')->limit(self::SEARCH_CAP)->get();
+		$surveys = $db->group_by('s.id')->order_by('s.created_at DESC')->get();
 
 		// Statut dérivé (brouillon / ouvert / fermé), non stocké en colonne.
 		$now = time();

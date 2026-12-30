@@ -5,8 +5,6 @@ use NF\NeoFrag\Loadables\Controllers\Module_Checker;
 
 class Admin_Checker extends Module_Checker
 {
-	const SEARCH_CAP = 500;
-
 	public function index($page = '')
 	{
 		if (!$this->is_authorized('moderate'))
@@ -19,14 +17,13 @@ class Admin_Checker extends Module_Checker
 			'status' => isset($_GET['status']) && in_array($_GET['status'], ['pending', 'approved', 'rejected'], TRUE) ? $_GET['status'] : ''
 		];
 
-		$db = NeoFrag()->db	->select('g.*', 'u.username', 'UNIX_TIMESTAMP(g.created_at) AS ts')
+		$db = NeoFrag()->db	->select('g.id', 'g.user_id', 'g.name', 'g.message', 'g.status', 'u.username', 'UNIX_TIMESTAMP(g.created_at) AS ts')
 							->from('nf_guestbook g')
 							->join('nf_user u', 'g.user_id = u.id', 'LEFT');
 
 		if ($filters['q'] !== '')
 		{
-			$like = '%'.$filters['q'].'%';
-			$db->where('g.message LIKE', $like, 'OR', 'g.name LIKE', $like);
+			$db->where(...nf_recherche($filters['q'], ['g.message', 'g.name']));
 		}
 
 		if ($filters['status'] !== '')
@@ -34,7 +31,7 @@ class Admin_Checker extends Module_Checker
 			$db->where('g.status', $filters['status']);
 		}
 
-		$msgs = $db->order_by('g.status ASC, g.created_at DESC')->limit(self::SEARCH_CAP)->get();
+		$msgs = $db->order_by('g.status ASC, g.created_at DESC')->get();
 
 		// Compteurs globaux par statut (indépendants du filtre), pour le sous-titre.
 		$counts = ['pending' => 0, 'approved' => 0, 'rejected' => 0];

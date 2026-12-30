@@ -28,7 +28,7 @@ class Guestbook extends Module
 			'version'     => '1.0',
 			'depends'     => ['neofrag' => '0.2.0'],
 			'routes'      => [
-				''                            => 'index',
+				'{page}'                      => 'index',
 				'admin{pages}'                => 'index',
 				// `{action}` n'est pas un motif de route : approuver, rejeter ou supprimer un message menait à une page
 				// introuvable (audit du 2026-10-09). Les trois actions, nommées.

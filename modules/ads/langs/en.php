@@ -32,4 +32,7 @@ return [
 	'8fd9c7ef' => 'Save',
 	'4c55b8fc' => 'Written for %s. Switch the admin language to translate this ad; the other languages keep their text.',
 	'78bd379b' => 'The HTML format is disabled on the demo site: choose the Image format.',
+	'7f94752d' => 'Saving failed. Check the length of your texts, then try again.',
+	'29207ce4' => 'Ad created',
+	'cf827159' => 'Ad updated',
 ];

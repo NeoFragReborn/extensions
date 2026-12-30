@@ -37,7 +37,7 @@ class Articles extends Module
 			&& (bool) $this->db->select('1')->from('nf_articles')->where('article_id', $id)->where('deleted_at', NULL)->where('published', TRUE)->where('date <=', date('Y-m-d H:i:s'))->row();
 	}
 
-	/** URL publique d'un article (titre lu dans la langue courante). */
+	/** URL publique d'un article (titre de la langue courante, sinon sa meilleure traduction : il se lit dans la sienne). */
 	public function content_url($type, $id)
 	{
 		if ($type !== 'articles' && $type !== 'article')
@@ -45,13 +45,13 @@ class Articles extends Module
 			return '';
 		}
 
-		$title = $this->db	->select('title')
-							->from('nf_articles_lang')
-							->where('article_id', (int) $id)
-							->where('lang', $this->config->lang->info()->name)
-							->row();
+		$title = nf_titre_lu($this->db	->select('al.title')
+										->from('nf_articles a')
+										->join_lang('nf_articles_lang al', 'article_id', 'a.article_id', NULL, 'LEFT')
+										->where('a.article_id', (int) $id)
+										->row());
 
-		return $title ? 'articles/'.(int) $id.'/'.url_title($title) : '';
+		return $title !== '' ? 'articles/'.(int) $id.'/'.url_title($title) : '';
 	}
 
 	/** Corbeille : type restaurable declare par le module lui-meme (cf. Trash::types()). */

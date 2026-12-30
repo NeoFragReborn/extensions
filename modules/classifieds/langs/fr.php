@@ -95,4 +95,5 @@ return [
 	'4531af76' => '%s t’écrit au sujet de ton annonce « %s » :',
 	'b48fd435' => 'Ton message n’a pas pu être transmis au vendeur.',
 	'7f94752d' => 'L’enregistrement a échoué. Vérifie la longueur des textes, puis réessaie.',
+	'8163ab91' => 'Cette annonce est clôturée. Si tu l’enregistres, elle repart en validation : une fois validée, elle sera de nouveau publiée.',
 ];

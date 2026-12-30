@@ -41,14 +41,9 @@ class Ajax extends Controller_Module
 
 		$conditions = [];
 
-		// Un titre écrit par un formulaire est rangé encodé (« r&eacute;agit ») : chaque mot est cherché
-		// sous ses deux formes, sans quoi un mot accentué ne trouvait jamais rien.
 		foreach ($mots as $mot)
 		{
-			foreach (array_unique([$mot, utf8_htmlentities($mot)]) as $forme)
-			{
-				array_push($conditions, 't.title LIKE', '%'.addcslashes($forme, '%_').'%', 'OR');
-			}
+			$conditions = [...$conditions, ...($conditions ? ['OR'] : []), ...nf_recherche($mot, ['t.title'])];
 		}
 
 		$this->db	->select('t.id', 't.title', 't.type', 't.status')
@@ -62,7 +57,7 @@ class Ajax extends Controller_Module
 			$this->db->where($sans_masques);
 		}
 
-		call_user_func_array([$this->db, 'where'], $conditions);
+		$this->db->where(...$conditions);
 
 		$tickets = [];
 

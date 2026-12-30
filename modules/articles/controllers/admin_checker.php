@@ -24,9 +24,9 @@ class Admin_Checker extends Module_Checker
 			'status'   => isset($_GET['status']) && in_array($_GET['status'], ['published', 'draft'], TRUE) ? $_GET['status'] : ''
 		];
 
-		$articles = array_values(array_filter($this->model()->get_articles(), function($a) use ($filters)
+		$articles = array_values(array_filter($this->model()->get_articles('', '', FALSE), function($a) use ($filters)
 		{
-			if ($filters['q'] !== '' && stripos((string)$a['title'], $filters['q']) === FALSE && stripos((string)$a['excerpt'], $filters['q']) === FALSE)
+			if ($filters['q'] !== '' && !nf_contient($a['title'], $filters['q']) && !nf_contient($a['excerpt'], $filters['q']))
 			{
 				return FALSE;
 			}

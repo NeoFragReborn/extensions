@@ -5,8 +5,6 @@ use NF\NeoFrag\Loadables\Controllers\Module_Checker;
 
 class Admin_Checker extends Module_Checker
 {
-	const SEARCH_CAP = 500;
-
 	public function index($page = '')
 	{
 		/*
@@ -30,7 +28,7 @@ class Admin_Checker extends Module_Checker
 			'status'   => isset($_GET['status']) && in_array($_GET['status'], ['published', 'draft'], TRUE) ? $_GET['status'] : ''
 		];
 
-		$db = NeoFrag()->db	->select('l.*', 'll.title', 'll.description', 'cl.title AS cat_title')
+		$db = NeoFrag()->db	->select('l.id', 'l.url', 'l.clicks', 'l.published', 'l.created_at', 'll.title', 'cl.title AS cat_title')
 							->from('nf_links l')
 							->join_lang('nf_links_lang ll', 'link_id', 'l.id', NULL, 'LEFT')
 							->join('nf_links_categories c', 'l.category_id = c.id')
@@ -38,8 +36,7 @@ class Admin_Checker extends Module_Checker
 
 		if ($filters['q'] !== '')
 		{
-			$like = '%'.$filters['q'].'%';
-			$db->where('ll.title LIKE', $like, 'OR', 'l.url LIKE', $like);
+			$db->where(...nf_recherche($filters['q'], ['ll.title', 'l.url']));
 		}
 		if ($filters['category'])
 		{
@@ -54,7 +51,7 @@ class Admin_Checker extends Module_Checker
 			$db->where('l.published', 0);
 		}
 
-		$links = $db->order_by('c.sort_order ASC, l.sort_order ASC')->limit(self::SEARCH_CAP)->get();
+		$links = $db->order_by('c.sort_order ASC, l.sort_order ASC')->get();
 
 		$pub = 0;
 		foreach ($links as $l) { if (!empty($l['published'])) $pub++; }

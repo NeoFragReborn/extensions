@@ -5,8 +5,6 @@ use NF\NeoFrag\Loadables\Controllers\Module_Checker;
 
 class Admin_Checker extends Module_Checker
 {
-	const SEARCH_CAP = 500;
-
 	public function index($page = '')
 	{
 		// `LEFT` : une catégorie SANS recette doit rester dans la liste, la jointure ne servant qu'à
@@ -33,8 +31,7 @@ class Admin_Checker extends Module_Checker
 
 		if ($filtres['q'] !== '')
 		{
-			$comme = '%'.$filtres['q'].'%';
-			$db->where('r.title LIKE', $comme, 'OR', 'r.intro LIKE', $comme, 'OR', 'r.ingredients LIKE', $comme);
+			$db->where(...nf_recherche($filtres['q'], ['r.title', 'r.intro', 'r.ingredients']));
 		}
 		if ($filtres['category'])
 		{
@@ -49,7 +46,7 @@ class Admin_Checker extends Module_Checker
 			$db->where('r.published', 0);
 		}
 
-		$recettes = $db->order_by('c.sort_order ASC, r.sort_order ASC, r.id ASC')->limit(self::SEARCH_CAP)->get();
+		$recettes = $db->order_by('c.sort_order ASC, r.sort_order ASC, r.id ASC')->get();
 
 		$publiees = 0;
 		foreach ($recettes as $r) { if (!empty($r['published'])) $publiees++; }

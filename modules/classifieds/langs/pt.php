@@ -92,4 +92,5 @@ return [
 	'4531af76' => '%s escreve-te sobre o teu anúncio «%s»:',
 	'b48fd435' => 'A tua mensagem não pôde ser transmitida ao vendedor.',
 	'7f94752d' => 'Não foi possível guardar. Verifica o comprimento dos textos e tenta de novo.',
+	'8163ab91' => 'Este anúncio está encerrado. Se o guardares, volta para validação: depois de validado, será novamente publicado.',
 ];

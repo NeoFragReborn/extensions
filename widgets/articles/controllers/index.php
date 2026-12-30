@@ -47,6 +47,7 @@ class Index extends Controller_Widget
 		}
 
 		$une ??= $billets[0] ?? NULL;
+		$une   = $une ? ($this->_modele()?->get_billets([$une])[0] ?? NULL) : NULL;
 
 		return $this->_rendre($config, $this->lang('À la une'), 'fas fa-star', $une ? $this->view('une', ['billet' => $une]) : '');
 	}
@@ -126,14 +127,19 @@ class Index extends Controller_Widget
 	}
 
 	/**
-	 * Les billets visibles du Blog, du plus récent au plus ancien.
+	 * Le sommaire des billets visibles du Blog, du plus récent au plus ancien, sans leur texte.
 	 *
 	 * @return array<int, array<string, mixed>>
 	 */
 	private function _billets(): array
 	{
+		return $this->_modele()?->get_sommaire() ?? [];
+	}
+
+	private function _modele(): ?\NF\Modules\Articles\Models\Articles
+	{
 		$modele = ($module = $this->module('articles')) ? $module->model('articles') : NULL;
 
-		return $modele instanceof \NF\Modules\Articles\Models\Articles ? array_values((array) $modele->get_articles()) : [];
+		return $modele instanceof \NF\Modules\Articles\Models\Articles ? $modele : NULL;
 	}
 }

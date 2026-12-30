@@ -34,7 +34,9 @@ CREATE TABLE IF NOT EXISTS `nf_surveys_votes` (
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `idx_survey_user` (`survey_id`,`user_id`),
-  KEY `idx_survey_ip` (`survey_id`,`ip_hash`)
+  KEY `idx_survey_ip` (`survey_id`,`ip_hash`),
+  KEY `idx_option` (`option_id`),
+  KEY `idx_user` (`user_id`,`survey_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `nf_surveys_lang` (

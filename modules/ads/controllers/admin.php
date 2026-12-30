@@ -120,20 +120,28 @@ class Admin extends Controller_Module
 				'active'    => in_array('on', (array)$post['active']) ? 1 : 0,
 			];
 
-			if ($id)
+			$nouvelle = !$id;
+
+			// L'annonce et son titre, ou rien : un titre trop long laissait une annonce en ligne, sans titre.
+			$ecrite = $this->_ensemble(function() use ($nouvelle, $id, $data, $langue, $post): void {
+				$annonce = $nouvelle ? (int) $this->db->insert('nf_ads', $data) : $id;
+
+				if (!$nouvelle)
+				{
+					$this->db->where('id', $id)->update('nf_ads', $data);
+				}
+
+				// `ecrire_lang` CRÉE la ligne quand elle manque (leçon de m30).
+				$this->db->ecrire_lang('nf_ads_lang', ['ad_id' => $annonce, 'lang' => $langue], ['title' => $post['title']]);
+			});
+
+			if ($ecrite)
 			{
-				$this->db->where('id', $id)->update('nf_ads', $data);
-			}
-			else
-			{
-				$id = (int) $this->db->insert('nf_ads', $data);
+				notify($nouvelle ? $this->lang('Annonce créée') : $this->lang('Annonce modifiée'));
+				redirect('admin/ads');
 			}
 
-			// `ecrire_lang` CRÉE la ligne quand elle manque (leçon de m30).
-			$this->db->ecrire_lang('nf_ads_lang', ['ad_id' => $id, 'lang' => $langue], ['title' => $post['title']]);
-
-			notify($this->lang($id ? 'Annonce modifiée' : 'Annonce créée'));
-			redirect('admin/ads');
+			$form->error($this->lang('L’enregistrement a échoué. Vérifie la longueur des textes, puis réessaie.'), 'title');
 		}
 		else if ($html_refuse)
 		{

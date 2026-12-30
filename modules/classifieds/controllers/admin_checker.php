@@ -5,8 +5,6 @@ use NF\NeoFrag\Loadables\Controllers\Module_Checker;
 
 class Admin_Checker extends Module_Checker
 {
-	const SEARCH_CAP = 500;
-
 	public function index($page = '')
 	{
 		// La LISTE montre la meilleure traduction ; l'écran d'ÉDITION ouvre la langue où l'on travaille.
@@ -27,7 +25,7 @@ class Admin_Checker extends Module_Checker
 			'status'   => isset($_GET['status']) && in_array($_GET['status'], ['pending', 'published', 'closed', 'rejected'], TRUE) ? $_GET['status'] : ''
 		];
 
-		$db = NeoFrag()->db	->select('a.*', 'cl.title AS cat_title', 'u.username AS author', 'u.id AS author_id', 'UNIX_TIMESTAMP(a.created_at) AS created_ts')
+		$db = NeoFrag()->db	->select('a.id', 'a.title', 'a.ad_type', 'a.price', 'a.status', 'a.views', 'cl.title AS cat_title', 'u.username AS author', 'u.id AS author_id', 'UNIX_TIMESTAMP(a.created_at) AS created_ts')
 							->from('nf_classifieds a')
 							->join('nf_classifieds_categories c', 'a.category_id = c.id', 'LEFT')
 							->join_lang('nf_classifieds_categories_lang cl', 'category_id', 'c.id', NULL, 'LEFT')
@@ -35,7 +33,7 @@ class Admin_Checker extends Module_Checker
 
 		if ($filters['q'] !== '')
 		{
-			$db->where('a.title LIKE', '%'.$filters['q'].'%');
+			$db->where(...nf_recherche($filters['q'], ['a.title']));
 		}
 		if ($filters['category'])
 		{
@@ -46,7 +44,7 @@ class Admin_Checker extends Module_Checker
 			$db->where('a.status', $filters['status']);
 		}
 
-		$ads = $db->order_by("FIELD(a.status, 'pending','published','closed','rejected') ASC, a.created_at DESC")->limit(self::SEARCH_CAP)->get();
+		$ads = $db->order_by("FIELD(a.status, 'pending','published','closed','rejected') ASC, a.created_at DESC")->get();
 
 		$pending = (int)NeoFrag()->db->select('COUNT(*)')->from('nf_classifieds')->where('status', 'pending')->row();
 

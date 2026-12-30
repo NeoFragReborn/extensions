@@ -87,7 +87,7 @@ class Index extends Controller_Module
 				->icon('far fa-calendar-alt')
 				->breadcrumb();
 
-		return $this->_liste($articles, NULL, $barre, $pagination, '<header class="blog-page-entete"><div><h1>'.nf_texte($libelle).'</h1><p>'.$this->lang('%d billet publié|%d billets publiés', count($articles), count($articles)).'</p></div></header>', 0, $mois);
+		return $this->_liste($articles, NULL, $barre, $pagination, '<header class="blog-page-entete"><div><h1>'.nf_texte($libelle).'</h1><p>'.$this->lang('%d billet publié|%d billets publiés', $total = $this->module->pagination->count(), $total).'</p></div></header>', 0, $mois);
 	}
 
 	public function _serie($serie, $parties)
@@ -165,6 +165,20 @@ class Index extends Controller_Module
 	{
 		$this->css('blog');
 		$this->js('blog');
+
+		// Les auteurs et le nombre de commentaires de toute la liste, d'un coup.
+		$montres = array_filter([$une, ...$articles]);
+		$membres = $this->module('user')->model2('user');
+
+		if ($membres instanceof \NF\NeoFrag\Models\User)
+		{
+			$membres->precharger(array_column($montres, 'user_id'));
+		}
+
+		if (($comments = $this->module('comments')) instanceof \NF\Modules\Comments\Comments && $comments->is_enabled())
+		{
+			$comments->precharger('articles', array_column($montres, 'article_id'));
+		}
 
 		return $this->panel()
 					->style('card-transparent blog-panel')

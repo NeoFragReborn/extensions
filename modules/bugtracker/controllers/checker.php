@@ -10,27 +10,29 @@ class Checker extends Module_Checker
 	 * et « Suggestions » de la vitrine mènent ici, sur les tickets déjà ouverts du même type, avant le
 	 * formulaire — on voit ce qui est signalé avant de le signaler une seconde fois.
 	 */
-	public function index()
+	public function index($page = '')
 	{
 		$type = in_array($_GET['type'] ?? '', \NF\Modules\Bugtracker\Bugtracker::TYPES, TRUE) ? (string) $_GET['type'] : '';
 
-		NeoFrag()->db	->select('t.id', 't.title', 't.type', 't.priority', 't.status', 'UNIX_TIMESTAMP(t.created_at) AS ts', 'u.id AS reporter_id', 'u.username AS reporter')
+		$sans_masques = NeoFrag()->moderation->condition_sans_masques('t.user_id');
+
+		$db = $this->db()->select('t.id', 't.title', 't.type', 't.priority', 't.status', 'UNIX_TIMESTAMP(t.created_at) AS ts', 'u.id AS reporter_id', 'u.username AS reporter')
 						->from('nf_bug_tickets t')
 						->join('nf_user u', 't.user_id = u.id', 'LEFT')
-						->order_by('FIELD(t.status, "open","in_progress","resolved","closed","wont_fix","duplicate") ASC, t.created_at DESC');
+						->order_by('FIELD(t.status, "open","in_progress","resolved","closed","wont_fix","duplicate") ASC, t.created_at DESC, t.id DESC');
 
 		if ($type !== '')
 		{
-			NeoFrag()->db->where('t.type', $type);
+			$db->where('t.type', $type);
 		}
 
 		// Ni les tickets d'un membre sous shadow ban (audit du 2026-10-09).
-		if ($sans_masques = NeoFrag()->moderation->condition_sans_masques('t.user_id'))
+		if ($sans_masques)
 		{
-			NeoFrag()->db->where($sans_masques);
+			$db->where($sans_masques);
 		}
 
-		return [NeoFrag()->db->get(), $type];
+		return [$this->module->pagination->fix_items_per_page(25)->get_requete($db, $page), $type];
 	}
 
 	public function _new()

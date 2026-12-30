@@ -365,7 +365,7 @@ class Admin extends Controller_Module
 			}
 		}
 
-		$history_btn = $is_new ? '' : '<a class="btn btn-sm btn-light" href="'.url('admin/articles/history/'.(int)$article['article_id'].'/'.url_title($article['title'])).'">'.icon('fas fa-history').' '.$this->lang('Historique').'</a>';
+		$history_btn = $is_new ? '' : '<a class="btn btn-sm btn-light" href="'.url('admin/articles/history/'.(int)$article['article_id'].'/'.$this->_adresse($article)).'">'.icon('fas fa-history').' '.$this->lang('Historique').'</a>';
 
 		return $this->admin_card($is_new ? 'fas fa-plus' : 'fas fa-edit', $is_new ? $this->lang('Nouvel article') : $this->lang('Éditer : %s', $article['title']), $this->form()->display(), '', $history_btn.($is_new ? '' : ' '.nf_seo_bouton('articles', (int) $article['article_id'])));
 	}
@@ -383,12 +383,18 @@ class Admin extends Controller_Module
 		}
 	}
 
+	/** Le titre dans l'adresse de l'historique ; pas encore traduit dans cette langue, le billet n'en a pas : son numéro. */
+	private function _adresse($article): string
+	{
+		return url_title($article['title']) ?: (string) (int) $article['article_id'];
+	}
+
 	public function _history($article)
 	{
 		$this->title($this->lang('Historique des révisions'))->icon('fas fa-history')->breadcrumb();
 
 		$panel = ($revisions = $this->module('revisions'))
-			? $revisions->history_panel('article', (int)$article['article_id'], 'admin/articles/revision/restore/'.(int)$article['article_id'].'/'.url_title($article['title']))
+			? $revisions->history_panel('article', (int)$article['article_id'], 'admin/articles/revision/restore/'.(int)$article['article_id'].'/'.$this->_adresse($article))
 			: '';
 
 		return $this->admin_card('fas fa-history', $this->lang('Historique').' — '.$article['title'], $panel);
@@ -398,7 +404,7 @@ class Admin extends Controller_Module
 	{
 		$revisions = $this->module('revisions');
 		$revision  = $revisions ? $revisions->get($revision_id) : NULL;
-		$history   = 'admin/articles/history/'.(int)$article['article_id'].'/'.url_title($article['title']);
+		$history   = 'admin/articles/history/'.(int)$article['article_id'].'/'.$this->_adresse($article);
 
 		$this->title($this->lang('Restaurer une révision'))->icon('fas fa-undo')->breadcrumb();
 

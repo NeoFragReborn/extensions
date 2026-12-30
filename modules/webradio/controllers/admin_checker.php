@@ -6,8 +6,6 @@ use NF\Modules\Webradio\Lib\Schedule;
 
 class Admin_Checker extends Module_Checker
 {
-	const SEARCH_CAP = 500;
-
 	public function index($page = '')
 	{
 		$filtres = [
@@ -23,8 +21,7 @@ class Admin_Checker extends Module_Checker
 
 		if ($filtres['q'] !== '')
 		{
-			$comme = '%'.$filtres['q'].'%';
-			$db->where('sl.title LIKE', $comme, 'OR', 's.host LIKE', $comme, 'OR', 'sl.description LIKE', $comme);
+			$db->where(...nf_recherche($filtres['q'], ['sl.title', 's.host', 'sl.description']));
 		}
 		if ($filtres['day'])
 		{
@@ -39,7 +36,7 @@ class Admin_Checker extends Module_Checker
 			$db->where('published', 0);
 		}
 
-		$creneaux = $db->order_by('day ASC, start_time ASC, id ASC')->limit(self::SEARCH_CAP)->get();
+		$creneaux = $db->order_by('day ASC, start_time ASC, id ASC')->get();
 
 		$publies = 0;
 		foreach ($creneaux as $c) { if (!empty($c['published'])) $publies++; }

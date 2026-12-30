@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS `nf_classifieds` (
   PRIMARY KEY (`id`),
   KEY `category_id` (`category_id`),
   KEY `user_id` (`user_id`),
-  KEY `status` (`status`)
+  KEY `idx_parution` (`status`,`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `nf_classifieds_categories` (

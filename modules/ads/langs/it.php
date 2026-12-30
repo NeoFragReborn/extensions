@@ -32,4 +32,7 @@ return [
 	'8fd9c7ef' => 'Salva',
 	'4c55b8fc' => 'Scritto per %s. Cambia la lingua dell\'amministrazione per tradurre questo annuncio; le altre lingue mantengono il loro testo.',
 	'78bd379b' => 'Il formato HTML è disattivato sul sito di dimostrazione: scegli il formato Immagine.',
+	'7f94752d' => 'Salvataggio non riuscito. Controlla la lunghezza dei testi, poi riprova.',
+	'29207ce4' => 'Annuncio creato',
+	'cf827159' => 'Annuncio modificato',
 ];

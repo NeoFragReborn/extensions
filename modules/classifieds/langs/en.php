@@ -92,4 +92,5 @@ return [
 	'4531af76' => '%s is writing to you about your listing “%s”:',
 	'b48fd435' => 'Your message could not be passed on to the seller.',
 	'7f94752d' => 'Saving failed. Check the length of your texts, then try again.',
+	'8163ab91' => 'This ad is closed. If you save it, it goes back for approval: once approved, it will be published again.',
 ];

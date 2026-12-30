@@ -11,7 +11,7 @@ class Index extends Controller_Module
 		$this->title($this->lang('Petites annonces'))->icon('fas fa-bullhorn')->breadcrumb();
 
 		return $this->panel()->title($this->lang('Petites annonces'), 'fas fa-bullhorn')->body(
-			$this->_toolbar(NULL).$this->_aside($categories, 0).$this->_grid($ads)
+			$this->_toolbar(NULL).$this->_aside($categories, 0).$this->_grid($ads).$this->module->pagination->get_pagination()
 		);
 	}
 
@@ -23,7 +23,7 @@ class Index extends Controller_Module
 		$this->title($cat['title'])->icon('fas fa-bullhorn')->breadcrumb();
 
 		return $this->panel()->title($cat['title'], 'fas fa-folder-open')->body(
-			$this->_toolbar(NULL).$this->_aside($categories, (int)$cat['id']).$this->_grid($ads)
+			$this->_toolbar(NULL).$this->_aside($categories, (int)$cat['id']).$this->_grid($ads).$this->module->pagination->get_pagination()
 		);
 	}
 
@@ -183,8 +183,9 @@ class Index extends Controller_Module
 			else
 			{
 				// Sous modération, une annonce modifiée y repasse : validée anodine, elle se réécrivait en arnaque et restait
-				// publiée (audit du 2026-11-02).
-				if (!empty($this->config->classifieds_moderation) && ($ad['status'] ?? '') === 'published')
+				// publiée (audit du 2026-11-02). De même une annonce clôturée, que tout le monde lit encore, et une annonce refusée,
+				// que son auteur corrige pour la représenter (2026-12-30).
+				if (!empty($this->config->classifieds_moderation) && in_array($ad['status'] ?? '', ['published', 'closed', 'rejected'], TRUE))
 				{
 					$data['status'] = 'pending';
 				}
@@ -205,7 +206,11 @@ class Index extends Controller_Module
 			$this->form()->error($refus['message'], 'description');
 		}
 
-		return $this->row($this->col($this->panel()->heading()->body($this->form()->display()))->size('col-12'));
+		$avis = !$is_new && ($ad['status'] ?? '') === 'closed' && !empty($this->config->classifieds_moderation)
+			? '<div class="alert alert-info">'.$this->lang('Cette annonce est clôturée. Si tu l’enregistres, elle repart en validation : une fois validée, elle sera de nouveau publiée.').'</div>'
+			: '';
+
+		return $this->row($this->col($this->panel()->heading()->body($avis.$this->form()->display()))->size('col-12'));
 	}
 
 	public function _close($ad)
@@ -213,8 +218,12 @@ class Index extends Controller_Module
 		// Un lien d'action : il porte le jeton de session, sans quoi un lien piégé clôturait l'annonce.
 		$this->check_csrf('classifieds/'.$ad['id'].'/'.url_title($ad['title']));
 
-		NeoFrag()->db->where('id', $ad['id'])->update('nf_classifieds', ['status' => 'closed']);
-		notify($this->lang('Annonce clôturée.'));
+		// Le statut est relu par la base : refusée entre-temps par l'administration, elle ne redevient pas visible.
+		if (NeoFrag()->db->where('id', $ad['id'])->where('status', 'published')->update('nf_classifieds', ['status' => 'closed']))
+		{
+			notify($this->lang('Annonce clôturée.'));
+		}
+
 		redirect('classifieds/'.$ad['id'].'/'.url_title($ad['title']));
 	}
 

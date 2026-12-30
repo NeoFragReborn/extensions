@@ -5,8 +5,6 @@ use NF\NeoFrag\Loadables\Controllers\Module_Checker;
 
 class Admin_Checker extends Module_Checker
 {
-	const SEARCH_CAP = 500;
-
 	public function index($page = '')
 	{
 		// `LEFT` et non une jointure stricte : une catégorie SANS citation doit rester dans la liste,
@@ -34,8 +32,7 @@ class Admin_Checker extends Module_Checker
 
 		if ($filtres['q'] !== '')
 		{
-			$comme = '%'.$filtres['q'].'%';
-			$db->where('q.quote LIKE', $comme, 'OR', 'q.author LIKE', $comme, 'OR', 'q.source LIKE', $comme);
+			$db->where(...nf_recherche($filtres['q'], ['q.quote', 'q.author', 'q.source']));
 		}
 		if ($filtres['category'])
 		{
@@ -50,7 +47,7 @@ class Admin_Checker extends Module_Checker
 			$db->where('q.published', 0);
 		}
 
-		$citations = $db->order_by('c.sort_order ASC, q.sort_order ASC, q.id ASC')->limit(self::SEARCH_CAP)->get();
+		$citations = $db->order_by('c.sort_order ASC, q.sort_order ASC, q.id ASC')->get();
 
 		$publiees = 0;
 		foreach ($citations as $c) { if (!empty($c['published'])) $publiees++; }

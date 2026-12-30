@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS `nf_articles` (
   KEY `idx_image` (`image_id`),
   KEY `idx_deleted_at` (`deleted_at`),
   KEY `idx_schedule` (`published`,`announced_at`,`date`),
+  KEY `idx_parution` (`published`,`deleted_at`,`date`),
   KEY `idx_series` (`series_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
